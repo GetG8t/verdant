@@ -368,5 +368,4 @@ cd ui && npm run typecheck && npm run build && npm test && npm run lint
 
 ## Лицензия
 
-MIT. Идеи и паттерны взяты из открытого исходного кода Modrinth App (GPL-3.0),
-код не копировался; см. `docs/modrinth-app-ideas.md`.
+MIT. См. [LICENSE](LICENSE).
