@@ -1,0 +1,29 @@
+{
+  "name": "verdant-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Verdant — a lightweight, cross-platform Minecraft launcher frontend.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && node ../scripts/ui-build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node ../scripts/ui-test.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "solid-js": "^1.9.5"
+  },
+  "devDependencies": {
+    "@solidjs/testing-library": "^0.8.10",
+    "@types/node": "^22.15.0",
+    "eslint": "^9.27.0",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.32.1",
+    "vite": "^6.3.5",
+    "vite-plugin-solid": "^2.11.6",
+    "vitest": "^3.1.4"
+  }
+}

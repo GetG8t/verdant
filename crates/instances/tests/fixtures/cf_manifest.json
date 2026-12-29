@@ -1,0 +1,19 @@
+{
+  "manifestType": "minecraftModpack",
+  "manifestVersion": 1,
+  "name": "Fixture Pack",
+  "version": "1.1.0",
+  "author": "Verdant Tests",
+  "files": [
+    { "projectID": 238222, "fileID": 5555555, "required": true },
+    { "projectID": 306612, "fileID": 4444444, "required": false }
+  ],
+  "overrides": "overrides",
+  "minecraft": {
+    "version": "1.21.1",
+    "modLoaders": [
+      { "id": "neoforge-21.1.72", "primary": true },
+      { "id": "fabric-0.16.10", "primary": false }
+    ]
+  }
+}

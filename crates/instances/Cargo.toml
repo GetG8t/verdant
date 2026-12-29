@@ -1,0 +1,30 @@
+[package]
+name = "verdant-instances"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+verdant-core = { path = "../core" }
+verdant-providers = { path = "../providers" }
+base64.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+keyring.workspace = true
+open.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+png.workspace = true
+wiremock = "0.6"
