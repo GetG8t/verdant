@@ -6,6 +6,7 @@ import { AppContext, createHashRouter, parseRoute, type AppApi } from './lib/app
 import { dismissToast, toast, toasts } from './lib/toast';
 import { WorkspaceContext, type Workspace } from './lib/workspace';
 import { isJobActive } from './lib/format';
+import { checkForUpdates, updateInfo } from './lib/updates';
 import type { AccountRecord, AppSettings, Bootstrap, InstanceRecord, IntegrationsConfig, JobSnapshot, ManualDownloadItem, PackResult, SkinRecord } from './lib/types';
 import './styles.css';
 
@@ -17,7 +18,7 @@ const SkinsPage = lazy(() => import('./features/skins/SkinsPage'));
 const AccountsPage = lazy(() => import('./features/accounts/AccountsPage'));
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'));
 
-const DEFAULT_SETTINGS: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null };
+const DEFAULT_SETTINGS: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null, discord_rpc_enabled: true, discord_client_id: '1587560655253274698' };
 const DEFAULT_CONFIG: IntegrationsConfig = {
   curseforge_configured: false,
   curseforge_source: null,
@@ -402,6 +403,14 @@ const App: Component = () => {
     applyTheme(settings());
   });
 
+  let autoUpdateChecked = false;
+  createEffect(() => {
+    const b = bridge();
+    if (!booted() || bootError() || !b || autoUpdateChecked) return;
+    autoUpdateChecked = true;
+    void checkForUpdates(b);
+  });
+
   function fail(title: string, err: unknown) {
     toast.error(title, errorMessage(err));
   }
@@ -464,7 +473,7 @@ const App: Component = () => {
     get bridge() {
       return bridge() as Bridge;
     },
-    version: '0.1.0',
+    version: '0.2.0',
     refresh: () => (booted() ? 1 : 0),
     bump: () => void reload(),
     navigate: router.navigate,
@@ -534,8 +543,14 @@ const App: Component = () => {
               )}
             </Show>
           </button>
+          <Show when={updateInfo()?.available}>
+            <button type="button" class="sidebar-update" onClick={() => router.navigate('/settings')}>
+              <Icon name="download" size={14} />
+              <span>Update {updateInfo()!.latest_version}</span>
+            </button>
+          </Show>
           <div class="sidebar-foot">
-            <span>v0.1.0</span>
+            <span>v0.2.0</span>
             <span>Rust + Tauri + Solid</span>
           </div>
         </aside>

@@ -51,6 +51,13 @@ pub async fn bootstrap(state: State<'_, crate::AppState>) -> IpcResult<Bootstrap
         .await?
         .map(|v| v == "true")
         .unwrap_or(false);
+    let discord_rpc_enabled = service
+        .store
+        .setting("discord_rpc_enabled")
+        .await?
+        .map(|v| v == "true")
+        .unwrap_or(true);
+    let discord_client_id = Some(crate::discord::DEFAULT_APPLICATION_ID.to_string());
     let integrations = service.integrations_config();
     Ok(Bootstrap {
         instances,
@@ -60,6 +67,8 @@ pub async fn bootstrap(state: State<'_, crate::AppState>) -> IpcResult<Bootstrap
             theme,
             reduced_motion,
             curseforge_base_url: integrations.curseforge_base_url.clone(),
+            discord_rpc_enabled,
+            discord_client_id,
         },
         jobs: service.jobs().list(),
         paths: PathsDto {
@@ -282,6 +291,87 @@ pub async fn pick_pack_file(app: App) -> IpcResult<Option<String>> {
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn pick_backup_file(app: App) -> IpcResult<Option<String>> {
+    Ok(app
+        .dialog()
+        .file()
+        .set_title("Choose a Verdant instance backup")
+        .add_filter("Verdant instance backup", &["zip"])
+        .blocking_pick_file()
+        .and_then(|file| file.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn pick_export_destination(
+    app: App,
+    suggested_name: Option<String>,
+) -> IpcResult<Option<String>> {
+    let raw = suggested_name.unwrap_or_else(|| "instance".into());
+    let safe: String = raw
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let stem = safe.trim().trim_matches('-');
+    let file_name = format!("{}.zip", if stem.is_empty() { "instance" } else { stem });
+    Ok(app
+        .dialog()
+        .file()
+        .set_title("Export Verdant instance")
+        .set_file_name(file_name)
+        .add_filter("Verdant instance backup", &["zip"])
+        .blocking_save_file()
+        .and_then(|file| file.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn get_cape_png(state: State<'_, crate::AppState>, url: String) -> IpcResult<Vec<u8>> {
+    Ok(state.service.fetch_cape_texture(&url).await?)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn set_discord_rpc(
+    state: State<'_, crate::AppState>,
+    enabled: bool,
+    _client_id: Option<String>,
+) -> IpcResult<()> {
+    state
+        .service
+        .store
+        .set_setting(
+            "discord_rpc_enabled",
+            if enabled { "true" } else { "false" },
+        )
+        .await?;
+    state.discord.configure(
+        enabled,
+        Some(crate::discord::DEFAULT_APPLICATION_ID.to_string()),
+    );
+    Ok(())
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn check_for_update(
+    state: State<'_, crate::AppState>,
+) -> IpcResult<crate::updater::UpdateInfo> {
+    Ok(crate::updater::check_update(&state).await?)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn install_update(app: App, state: State<'_, crate::AppState>) -> IpcResult<()> {
+    crate::updater::download_and_install_update(&app, &state).await?;
+    Ok(())
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn install_pack_archive(
     app: App,
     state: State<'_, crate::AppState>,
@@ -401,6 +491,8 @@ pub async fn launch_instance(
         });
     }
     let label = format!("Launching {}", service_check.name);
+    let discord = state.discord.clone();
+    let record = service_check.clone();
     Ok(spawn_job(
         &app,
         &state,
@@ -410,8 +502,16 @@ pub async fn launch_instance(
             let running = service
                 .launch_instance(&id, account_id.as_deref(), &cancel)
                 .await?;
+            discord.set_playing(Some(crate::discord::PlayingInfo {
+                instance_name: record.name,
+                mc_version: record.mc_version,
+                loader: format!("{:?}", record.loader),
+                started_at: running.started_ms / 1000,
+            }));
             verdant_core::jobs::report_stage("Game running");
-            let exit = running.completion.await??;
+            let completion = running.completion.await;
+            discord.set_playing(None);
+            let exit = completion??;
             let summary = format!(
                 "Game exited with code {} ({:.1}s)",
                 exit.code

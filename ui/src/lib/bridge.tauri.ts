@@ -25,6 +25,7 @@ import type {
   SearchModrinthArgs,
   SkinRecord,
   SkinVariant,
+  UpdateInfo,
   UpdateInstancePatch,
 } from './types';
 
@@ -76,6 +77,9 @@ export function createTauriBridge(): Bridge {
     export_instance: (id: string, destPath: string) => call<void>('export_instance', { id, dest_path: destPath }),
     import_instance: (zipPath: string) => call<InstanceRecord>('import_instance', { zip_path: zipPath }),
     pick_pack_file: () => call<string | null>('pick_pack_file'),
+    pick_backup_file: () => call<string | null>('pick_backup_file'),
+    pick_export_destination: (suggestedName?: string | null) =>
+      call<string | null>('pick_export_destination', { suggested_name: suggestedName ?? null }),
     install_pack_archive: (path: string) => call<JobSnapshot>('install_pack_archive', { path }),
     install_instance: (id: string) => call<JobSnapshot>('install_instance', { id }),
     repair_instance: (id: string) => call<JobSnapshot>('repair_instance', { id }),
@@ -124,6 +128,7 @@ export function createTauriBridge(): Bridge {
     apply_skin: (skinId: string, variant: SkinVariant, accountId?: string | null) =>
       call<JobSnapshot>('apply_skin', { skin_id: skinId, variant, account_id: accountId ?? null }),
     list_capes: (accountId?: string | null) => call<Cape[]>('list_capes', { account_id: accountId ?? null }),
+    get_cape_png: (url: string) => call<number[]>('get_cape_png', { url }),
     set_cape: (capeId: string | null, accountId?: string | null) =>
       call<JobSnapshot>('set_cape', { cape_id: capeId, account_id: accountId ?? null }),
     add_offline_account: (username: string) => call<AccountRecord>('add_offline_account', { username }),
@@ -134,6 +139,10 @@ export function createTauriBridge(): Bridge {
     cancel_microsoft_login: (flowId: string) => call<void>('cancel_microsoft_login', { flow_id: flowId }),
     open_external_url: (url: string) => call<boolean>('open_external_url', { url }),
     set_setting: (key: string, value: unknown) => call<void>('set_setting', { key, value }),
+    set_discord_rpc: (enabled: boolean, clientId: string) =>
+      call<void>('set_discord_rpc', { enabled, client_id: clientId }),
+    check_for_update: () => call<UpdateInfo>('check_for_update'),
+    install_update: () => call<void>('install_update'),
     set_curseforge_key: (key: string) => call<IntegrationsConfig>('set_curseforge_key', { key }),
     clear_curseforge_key: () => call<IntegrationsConfig>('clear_curseforge_key'),
     test_curseforge: () => call<IntegrationTestResult>('test_curseforge'),

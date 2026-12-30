@@ -286,20 +286,41 @@ export const CAPE_HINGE: [number, number, number] = [0, 23.5, -2.3];
  *  - the 64x32 template, which also covers HD capes (64s x 32s) where the same
  *    22x17 net sits in the top-left corner scaled by s = width / 64.
  *
+ * Minecraft's cape net has the outside face on the left (x 1..11) and the
+ * inside face on the right (x 12..22), unlike the generic cuboid net in
+ * `netUv` where the back face sits on the right. The outside image is read
+ * from behind the player, so its left edge is the player's left shoulder.
+ *
  * Net layout at origin (0, 0):
- *   outside (-z): x 12..22,   inside (+z): x 1..11,   y 1..17
- *   inner edge (+x): 11..12,  outer edge (-x): 0..1
+ *   outside (-z): x 1..11,    inside (+z): x 12..22,  y 1..17
+ *   left edge (+x): 0..1,     right edge (-x): 11..12
  *   top (+y): x 1..11 y 0..1, bottom (-y): x 11..21 y 0..1
  */
 export function capeVertices(atlasW = 64, atlasH = 32): number[] {
   const isRaw = atlasW * 17 === atlasH * 22;
   const sx = isRaw ? atlasW / 22 : atlasW / 64;
   const sy = isRaw ? atlasH / 17 : atlasH / 32;
-  const base = netUv(0, 0, CAPE_UV_W, CAPE_UV_H, CAPE_UV_D);
+  const y = (corner: Corner) => 1 + (corner[1] > 0 ? 0 : CAPE_UV_H);
+  const capeUv = (face: FaceName, corner: Corner): [number, number] => {
+    switch (face) {
+      case '-z':
+        return [1 + (corner[0] > 0 ? 0 : CAPE_UV_W), y(corner)];
+      case '+z':
+        return [12 + (corner[0] > 0 ? CAPE_UV_W : 0), y(corner)];
+      case '+x':
+        return [corner[2] > 0 ? 0 : 1, y(corner)];
+      case '-x':
+        return [corner[2] > 0 ? 11 : 12, y(corner)];
+      case '+y':
+        return [corner[0] > 0 ? 1 : 11, corner[2] > 0 ? 1 : 0];
+      case '-y':
+        return [corner[0] > 0 ? 11 : 21, corner[2] > 0 ? 1 : 0];
+    }
+  };
   return cuboidVertices(
     CAPE_BOX,
     (face, corner) => {
-      const [tx, ty] = base(face, corner);
+      const [tx, ty] = capeUv(face, corner);
       return [tx * sx, ty * sy];
     },
     atlasW,

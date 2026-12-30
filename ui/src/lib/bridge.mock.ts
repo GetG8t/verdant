@@ -30,6 +30,7 @@ import type {
   SearchModrinthArgs,
   SkinRecord,
   SkinVariant,
+  UpdateInfo,
   UpdateInstancePatch,
 } from './types';
 import { makeDemoSkin, generateSkinPng, SKIN_PALETTES, bytesToDataUrl } from '../features/skins/demo-skin';
@@ -390,7 +391,7 @@ export function createMockBridge(): Bridge {
   };
 
   // ── State ────────────────────────────────────────────────────────────
-  const settings: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null };
+  const settings: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null, discord_rpc_enabled: true, discord_client_id: '1587560655253274698' };
   const config: IntegrationsConfig = {
     curseforge_configured: true,
     curseforge_source: 'keyring',
@@ -664,7 +665,7 @@ export function createMockBridge(): Bridge {
       if (crashing.has(instance.name)) {
         crashing.delete(instance.name);
         const name = 'crash-2026-12-26_14.32.08-client.txt';
-        const report = `---- Minecraft Crash Report ----\n// Who set us up the TNT?\n\nTime: 2026-12-26 14:32:08\nDescription: Ticking world entity (fixture crash)\n\njava.lang.NullPointerException: Cannot invoke "World.getBlockState(BlockPos)" because "world" is null\n\tat net.minecraft.world.entity.Entity.tick(Entity.java:1234)\n\tat net.minecraft.client.multiplayer.ClientLevel.tickEntities(ClientLevel.java:567)\n\tat net.minecraft.client.Minecraft.tick(Minecraft.java:890)\n\n-- System Details --\nMinecraft Version: ${instance.mc_version}\nMod Loader: ${instance.loader} ${instance.loader_version ?? ''}\nOperating System: Windows 11 (amd64) — simulated fixture\nJava Version: 21.0.5, Eclipse Adoptium\nLaunched by: Verdant Launcher 0.1.0\n\n-- Affected mods --\n${content
+        const report = `---- Minecraft Crash Report ----\n// Who set us up the TNT?\n\nTime: 2026-12-26 14:32:08\nDescription: Ticking world entity (fixture crash)\n\njava.lang.NullPointerException: Cannot invoke "World.getBlockState(BlockPos)" because "world" is null\n\tat net.minecraft.world.entity.Entity.tick(Entity.java:1234)\n\tat net.minecraft.client.multiplayer.ClientLevel.tickEntities(ClientLevel.java:567)\n\tat net.minecraft.client.Minecraft.tick(Minecraft.java:890)\n\n-- System Details --\nMinecraft Version: ${instance.mc_version}\nMod Loader: ${instance.loader} ${instance.loader_version ?? ''}\nOperating System: Windows 11 (amd64) — simulated fixture\nJava Version: 21.0.5, Eclipse Adoptium\nLaunched by: Verdant Launcher 0.2.0\n\n-- Affected mods --\n${content
           .filter((c) => c.instance_id === instance.id && c.enabled && c.kind === 'mod')
           .map((c) => `${c.name} ${c.version_id} (${c.filename})`)
           .join('\n') || 'none'}\n\n-- Access token redaction note --\nTokens passed with --accessToken are masked as <redacted> by the launcher.`;
@@ -826,6 +827,14 @@ export function createMockBridge(): Bridge {
     async pick_pack_file() {
       await sleep(40);
       return 'C:\\Users\\demo\\Downloads\\Cozy Pack.mrpack';
+    },
+    async pick_backup_file() {
+      await sleep(40);
+      return 'C:\\Users\\demo\\Backups\\instance-backup.zip';
+    },
+    async pick_export_destination(suggestedName?: string | null) {
+      await sleep(40);
+      return `C:\\Users\\demo\\Backups\\${(suggestedName ?? 'instance').replace(/[^A-Za-z0-9_-]+/g, '-')}.zip`;
     },
     async install_pack_archive(packPath: string) {
       await sleep(60);
@@ -1393,6 +1402,10 @@ export function createMockBridge(): Bridge {
       if (!active || active.kind !== 'microsoft') throw { code: 'unsupported', message: 'Sign in with a Microsoft account to see your capes' };
       return capes.map((c) => ({ ...c }));
     },
+    async get_cape_png(_url: string) {
+      await sleep(40);
+      return Array.from(new Uint8Array([137, 80, 78, 71]));
+    },
     async set_cape(capeId: string | null) {
       await sleep(50);
       const active = accounts.find((a) => a.active) ?? accounts[0];
@@ -1504,6 +1517,29 @@ export function createMockBridge(): Bridge {
         throw { code: 'invalid_input', message: 'only https links can be opened in the system browser' };
       }
       return true;
+    },
+    async set_discord_rpc(enabled: boolean, clientId: string) {
+      await sleep(80);
+      settings.discord_rpc_enabled = enabled;
+      settings.discord_client_id = clientId.trim() || null;
+    },
+    async check_for_update(): Promise<UpdateInfo> {
+      await sleep(40);
+      return {
+        current_version: '0.2.0',
+        latest_version: '0.2.0',
+        available: false,
+        title: 'Verdant 0.2.0',
+        notes: '',
+        html_url: 'https://github.com/GetG8t/verdant/releases',
+        published_at: null,
+        asset_name: 'Verdant_0.2.0_x64-setup.exe',
+        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.2.0/Verdant_0.2.0_x64-setup.exe',
+        asset_size: 4_700_000,
+      };
+    },
+    async install_update() {
+      await sleep(160);
     },
     async set_setting(key: string, value: unknown) {
       await sleep(80);

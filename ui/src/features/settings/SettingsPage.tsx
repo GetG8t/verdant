@@ -1,10 +1,11 @@
-import { Show, createEffect, createSignal, type Component } from 'solid-js';
+import { Show, createEffect, createSignal, onMount, type Component } from 'solid-js';
 import Icon from '../../components/Icon';
 import { Badge, Button, Field, Segmented, TextInput, Toggle } from '../../components/ui';
 import { useApp } from '../../lib/app';
 import { errorMessage } from '../../lib/bridge';
 import { toast } from '../../lib/toast';
 import { useWorkspace } from '../../lib/workspace';
+import { checkForUpdates, installAvailableUpdate, updateChecking, updateError, updateInfo, updateInstalling } from '../../lib/updates';
 import type { CredentialSource, IntegrationTestResult, Theme } from '../../lib/types';
 
 /**
@@ -42,6 +43,11 @@ const SettingsPage: Component = () => {
   const [msError, setMsError] = createSignal<string | null>(null);
   const [msTest, setMsTest] = createSignal<IntegrationTestResult | null>(null);
 
+  // ── Discord Rich Presence ─────────────────────────────────────
+  const [discordEnabled, setDiscordEnabled] = createSignal(false);
+  const [discordBusy, setDiscordBusy] = createSignal(false);
+  const DISCORD_CLIENT_ID = '1587560655253274698';
+
   // A test result describes the credential it was run against; clear it as
   // soon as that credential changes so a stale "accepted" never lingers.
   let lastCfFingerprint: string | null = null;
@@ -58,6 +64,13 @@ const SettingsPage: Component = () => {
       lastMsFingerprint = ms;
       setMsTest(null);
     }
+  });
+  createEffect(() => {
+    setDiscordEnabled(!!ws.settings().discord_rpc_enabled);
+  });
+
+  onMount(() => {
+    if (!updateInfo() && !updateChecking()) void checkForUpdates(app.bridge);
   });
 
   async function changeTheme(theme: Theme) {
@@ -204,6 +217,28 @@ const SettingsPage: Component = () => {
     }
   }
 
+  async function applyUpdate() {
+    try {
+      await installAvailableUpdate(app.bridge);
+    } catch (err) {
+      toast.error('Could not install update', friendlyError(err));
+    }
+  }
+
+  async function setDiscordRpc(enabled: boolean) {
+    setDiscordEnabled(enabled);
+    setDiscordBusy(true);
+    try {
+      await app.bridge.set_discord_rpc(enabled, DISCORD_CLIENT_ID);
+      await ws.reload();
+    } catch (err) {
+      setDiscordEnabled(!enabled);
+      toast.error('Could not update Discord Rich Presence', friendlyError(err));
+    } finally {
+      setDiscordBusy(false);
+    }
+  }
+
   return (
     <div class="page settings-page">
       <div class="settings-grid">
@@ -240,6 +275,74 @@ const SettingsPage: Component = () => {
           </div>
           <Show when={busyKey()}>
             <p class="panel-foot"><span class="spinner" style={{ width: '12px', height: '12px' }} /> Saving…</p>
+          </Show>
+        </section>
+
+        <section class="panel settings-card" aria-label="Discord Rich Presence">
+          <div class="settings-card-head">
+            <span class="settings-icon"><Icon name="gamepad" size={18} /></span>
+            <div>
+              <h2>Discord Rich Presence</h2>
+              <p>Show friends which instance you are playing. Requires the Discord desktop app; the launcher connects locally and never shares your account or messages.</p>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <strong>Show activity in Discord</strong>
+              <span>Displays the instance name, Minecraft version and loader while the game is running.</span>
+            </div>
+            <Toggle checked={discordEnabled()} disabled={discordBusy()} onChange={(v) => void setDiscordRpc(v)} label="Show activity in Discord" />
+          </div>
+          <p class="panel-foot">The launcher uses its built-in Discord application and shows the launcher icon with the running instance details.</p>
+          <Show when={discordBusy()}>
+            <p class="panel-foot"><span class="spinner" style={{ width: '12px', height: '12px' }} /> Updating Discord activity…</p>
+          </Show>
+        </section>
+
+        <section class="panel settings-card" aria-label="Updates">
+          <div class="settings-card-head">
+            <span class="settings-icon"><Icon name="download" size={18} /></span>
+            <div>
+              <h2>Updates</h2>
+              <p>Check GitHub Releases for a new launcher version and install it from here.</p>
+            </div>
+          </div>
+          <div class="update-status">
+            <div class="update-version">
+              <span class="meta-dim">Current version</span>
+              <strong>v{app.version}</strong>
+            </div>
+            <Show when={updateInfo()}>
+              {(info) => (
+                <Show when={info().available} fallback={<Badge tone="green">Up to date</Badge>}>
+                  <Badge tone="amber">Update available</Badge>
+                </Show>
+              )}
+            </Show>
+          </div>
+          <Show when={updateInfo()?.available && updateInfo()}>
+            <div class="update-available">
+              <strong>Verdant {updateInfo()!.latest_version}</strong>
+              <p>The launcher will download the update from GitHub, install it and restart automatically.</p>
+              <div class="credential-actions">
+                <Button variant="primary" icon="download" loading={updateInstalling()} onClick={() => void applyUpdate()}>
+                  {updateInstalling() ? 'Installing update…' : `Update to ${updateInfo()!.latest_version}`}
+                </Button>
+                <Button variant="ghost" icon="refresh" loading={updateChecking()} onClick={() => void checkForUpdates(app.bridge, true)}>
+                  Check again
+                </Button>
+              </div>
+            </div>
+          </Show>
+          <Show when={updateError()}>
+            <p class="form-error" role="alert">{updateError()}</p>
+          </Show>
+          <Show when={!updateInfo() || !updateInfo()!.available}>
+            <div class="credential-actions">
+              <Button variant="secondary" icon="refresh" loading={updateChecking()} onClick={() => void checkForUpdates(app.bridge, true)}>
+                Check for updates
+              </Button>
+            </div>
           </Show>
         </section>
 
@@ -541,7 +644,7 @@ const SettingsPage: Component = () => {
             <span class="settings-icon"><Icon name="sparkles" size={18} /></span>
             <div>
               <h2>About Verdant</h2>
-              <p>Version 0.1.0 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
+              <p>Version 0.2.0 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
             </div>
           </div>
           <p class="about-copy">

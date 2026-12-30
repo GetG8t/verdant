@@ -20,6 +20,7 @@ verdant-core = { path = "../core" }
 verdant-providers = { path = "../providers" }
 verdant-instances = { path = "../instances" }
 base64.workspace = true
+discord-rich-presence = "0.2"
 image.workspace = true
 open.workspace = true
 serde.workspace = true

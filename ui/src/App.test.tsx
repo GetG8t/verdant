@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
 import App from './App';
 import { getBridge, resetBridgeForTests } from './lib/bridge';
+import { resetUpdateStateForTests } from './lib/updates';
 
 describe('App shell with the mock bridge', () => {
   beforeEach(() => {
@@ -12,6 +13,7 @@ describe('App shell with the mock bridge', () => {
       /* jsdom without a storage origin */
     }
     resetBridgeForTests();
+    resetUpdateStateForTests();
   });
 
   afterEach(() => {
@@ -252,5 +254,44 @@ describe('App shell with the mock bridge', () => {
     const skinsAction = screen.getByRole('option', { name: /Go to Skins/i });
     fireEvent.click(skinsAction);
     await waitFor(() => expect(window.location.hash).toBe('#/skins'));
+  });
+
+  it('filters installed content inside an instance', async () => {
+    render(() => <App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Cozy Fabric' }, { timeout: 4000 }));
+    await screen.findByRole('region', { name: 'Installed content' }, { timeout: 4000 });
+    expect(await screen.findByText('Sodium', {}, { timeout: 4000 })).toBeTruthy();
+    fireEvent.input(screen.getByLabelText('Search installed content'), { target: { value: 'lithium' } });
+    await waitFor(() => expect(screen.queryByText('Sodium')).toBeNull());
+    expect(screen.getByText('Lithium')).toBeTruthy();
+    expect(screen.getByText('1 of 5')).toBeTruthy();
+  });
+
+  it('toggles Discord Rich Presence without exposing an application id field', async () => {
+    window.location.hash = '#/settings';
+    render(() => <App />);
+    expect(await screen.findByRole('heading', { name: 'Discord Rich Presence' }, { timeout: 4000 })).toBeTruthy();
+    const toggle = screen.getByRole('switch', { name: 'Show activity in Discord' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByLabelText('Discord application ID')).toBeNull();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+  });
+
+  it('shows update status and checks GitHub from Settings', async () => {
+    window.location.hash = '#/settings';
+    render(() => <App />);
+    expect(await screen.findByRole('heading', { name: 'Updates' }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText('Up to date', {}, { timeout: 4000 })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect(await screen.findByText('Up to date', {}, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it('exports an instance to the picked destination', async () => {
+    render(() => <App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Cozy Fabric' }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Instance actions' }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Export instance/i }));
+    expect(await screen.findByText('Instance exported', {}, { timeout: 4000 })).toBeTruthy();
   });
 });

@@ -75,6 +75,16 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
   const [switchLoading, setSwitchLoading] = createSignal(false);
   const [switchError, setSwitchError] = createSignal<string | null>(null);
   const [switchBusyId, setSwitchBusyId] = createSignal<string | null>(null);
+  const [contentQuery, setContentQuery] = createSignal('');
+
+  const filteredContent = createMemo(() => {
+    const q = contentQuery().trim().toLowerCase();
+    if (!q) return content();
+    return content().filter((rec) =>
+      [rec.name, rec.filename, rec.project_id, rec.version_id, kindLabel(rec.kind), rec.provider]
+        .some((value) => value.toLowerCase().includes(q)),
+    );
+  });
 
   // ── Logs state ─────────────────────────────────────────────────
   const [logs, setLogs] = createSignal<LogLine[]>([]);
@@ -457,6 +467,20 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
     return !!h && !h.skipped && !h.ok && !healthDismissed() && healthMessages().length > 0;
   });
 
+  async function exportInstance() {
+    const current = instance();
+    if (!current) return;
+    try {
+      const destination = await app.bridge.pick_export_destination(current.name);
+      if (!destination) return;
+      toast.info('Exporting instance', 'Packaging the instance files…');
+      await app.bridge.export_instance(current.id, destination);
+      toast.success('Instance exported', destination);
+    } catch (err) {
+      toast.error('Could not export instance', errorMessage(err));
+    }
+  }
+
   return (
     <Show when={instance()} fallback={<div class="page"><EmptyState icon="cube" title={ws.booted() ? 'Instance not found' : 'Loading instance…'} description={ws.booted() ? 'It may have been deleted or cloned under a new id.' : undefined} action={<Button icon="home" onClick={() => app.navigate('/')}>Back to library</Button>} /></div>}>
       {(inst) => (
@@ -529,6 +553,7 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                     [
                       { label: 'Edit settings', icon: 'edit', onSelect: () => props.navigateTab('settings') },
                       { label: 'Check installation', icon: 'shield', onSelect: () => void refreshHealth() },
+                      { label: 'Export instance…', icon: 'upload', onSelect: () => void exportInstance() },
                       {
                         label: 'Copy instance id',
                         icon: 'copy',
@@ -632,6 +657,23 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 </Show>
               </div>
 
+              <Show when={content().length > 0}>
+                <div class="content-search-row">
+                  <TextInput
+                    icon="search"
+                    placeholder="Search installed mods, resource packs and shaders…"
+                    aria-label="Search installed content"
+                    value={contentQuery()}
+                    onInput={(e) => setContentQuery(e.currentTarget.value)}
+                    clearable
+                    onClear={() => setContentQuery('')}
+                  />
+                  <span class="meta-dim">
+                    {filteredContent().length} of {content().length}
+                  </span>
+                </div>
+              </Show>
+
               <Show when={contentLoading() && content().length === 0}>
                 <div class="skeleton-list">
                   <Skeleton height="56px" radius="12px" />
@@ -649,9 +691,9 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 />
               </Show>
 
-              <Show when={content().length > 0}>
+              <Show when={filteredContent().length > 0}>
                 <ul class="content-list" aria-label="Installed content list">
-                  <For each={content()}>
+                  <For each={filteredContent()}>
                     {(rec) => {
                       const isModrinth = () => rec.provider === 'modrinth';
                       const [iconFailed, setIconFailed] = createSignal(false);
@@ -697,6 +739,15 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 <p class="panel-foot">
                   Disabled files are renamed with a <code>.disabled</code> suffix so the game ignores them. Removing a file never deletes shared library blobs — other instances keep working.
                 </p>
+              </Show>
+
+              <Show when={content().length > 0 && filteredContent().length === 0}>
+                <EmptyState
+                  icon="search"
+                  title="No matching content"
+                  description={`Nothing installed in this instance matches “${contentQuery().trim()}”.`}
+                  action={<Button size="sm" icon="close" onClick={() => setContentQuery('')}>Clear search</Button>}
+                />
               </Show>
             </section>
           </Show>

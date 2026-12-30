@@ -30,6 +30,7 @@ import type {
   SearchModrinthArgs,
   SkinRecord,
   SkinVariant,
+  UpdateInfo,
   UpdateInstancePatch,
 } from './types';
 
@@ -53,6 +54,8 @@ export interface Bridge {
   import_instance(zipPath: string): Promise<InstanceRecord>;
   /** Native file picker for `.mrpack` / CurseForge pack archives. */
   pick_pack_file(): Promise<string | null>;
+  pick_backup_file(): Promise<string | null>;
+  pick_export_destination(suggestedName?: string | null): Promise<string | null>;
   /** Installs a local `.mrpack` / pack `.zip` as a brand-new instance. */
   install_pack_archive(path: string): Promise<JobSnapshot>;
   install_instance(id: string): Promise<JobSnapshot>;
@@ -109,6 +112,7 @@ export interface Bridge {
   set_skin_variant(id: string, variant: SkinVariant): Promise<SkinRecord>;
   apply_skin(skinId: string, variant: SkinVariant, accountId?: string | null): Promise<JobSnapshot>;
   list_capes(accountId?: string | null): Promise<Cape[]>;
+  get_cape_png(url: string): Promise<number[]>;
   set_cape(capeId: string | null, accountId?: string | null): Promise<JobSnapshot>;
 
   // ── Accounts ─────────────────────────────────────────────────
@@ -128,6 +132,9 @@ export interface Bridge {
 
   // ── Settings ─────────────────────────────────────────────────
   set_setting(key: string, value: unknown): Promise<void>;
+  set_discord_rpc(enabled: boolean, clientId: string): Promise<void>;
+  check_for_update(): Promise<UpdateInfo>;
+  install_update(): Promise<void>;
   /** Save a CurseForge API key in the OS keyring and switch to it. */
   set_curseforge_key(key: string): Promise<IntegrationsConfig>;
   clear_curseforge_key(): Promise<IntegrationsConfig>;

@@ -43,6 +43,7 @@ const SkinsPage: Component = () => {
   const [capes, setCapes] = createSignal<Cape[]>([]);
   const [capesLoading, setCapesLoading] = createSignal(false);
   const [capesError, setCapesError] = createSignal<string | null>(null);
+  const [capeSwatches, setCapeSwatches] = createSignal<Record<string, string>>({});
   const [selectedCape, setSelectedCape] = createSignal<string | null>(null);
   const [capeApplied, setCapeApplied] = createSignal(false);
   const [capeJobId, setCapeJobId] = createSignal<string | null>(null);
@@ -122,18 +123,54 @@ const SkinsPage: Component = () => {
       renderer.setVariant(effectiveVariant());
       const initial = current();
       if (initial) await selectSkin(initial.id);
-      const cape = selectedCape();
-      await renderer.setCapePng(cape ? base64ToBytes(await capeToDataUrl(cape).catch(() => '')) : null).catch(() => {});
+      await applySelectedCape(selectedCape());
     } catch (err) {
       setRendererError(errorMessage(err, '3D preview is not available on this device.'));
       setRendererReady(false);
     }
   }
 
-  async function capeToDataUrl(style: string): Promise<string> {
-    const url = capeDataUrl(style);
-    const b64 = url.split(',')[1] ?? '';
-    return b64;
+  const capeTextureCache = new Map<string, Uint8Array>();
+  const requestedCapeSwatches = new Set<string>();
+
+  createEffect(() => {
+    for (const cape of capes()) {
+      if (!cape.url || requestedCapeSwatches.has(cape.id)) continue;
+      requestedCapeSwatches.add(cape.id);
+      void capePngBytes(cape).then((bytes) => {
+        if (!bytes) return;
+        setCapeSwatches((prev) => ({ ...prev, [cape.id]: `data:image/png;base64,${bytesToBase64(bytes)}` }));
+      }).catch(() => {});
+    }
+  });
+
+  async function capePngBytes(cape: Cape | null): Promise<Uint8Array | null> {
+    if (!cape) return null;
+    if (cape.url) {
+      const cached = capeTextureCache.get(cape.url);
+      if (cached) return cached;
+      const arr = await app.bridge.get_cape_png(cape.url);
+      const bytes = new Uint8Array(arr as unknown as number[]);
+      capeTextureCache.set(cape.url, bytes);
+      return bytes;
+    }
+    if (app.bridge.kind === 'mock') {
+      // Mock mode has no real texture host; draw the local swatch instead.
+      const b64 = capeDataUrl(cape.id).split(',')[1] ?? '';
+      return base64ToBytes(b64);
+    }
+    return null;
+  }
+
+  async function applySelectedCape(capeId: string | null) {
+    if (!renderer) return;
+    const cape = capeId ? (capes().find((item) => item.id === capeId) ?? null) : null;
+    try {
+      const bytes = await capePngBytes(cape);
+      await renderer.setCapePng(bytes);
+    } catch {
+      await renderer.setCapePng(null).catch(() => {});
+    }
   }
 
   async function importFromFile(file: File) {
@@ -310,6 +347,7 @@ const SkinsPage: Component = () => {
       const activeCape = list.find((c) => c.state === 'ACTIVE');
       setSelectedCape(activeCape?.id ?? null);
       setCapeApplied(true);
+      void applySelectedCape(activeCape?.id ?? null);
     } catch (err) {
       setCapesError(errorMessage(err));
     } finally {
@@ -321,9 +359,7 @@ const SkinsPage: Component = () => {
     if (capeBusy()) return;
     setSelectedCape(capeId);
     setCapeApplied(false);
-    if (renderer) {
-      await renderer.setCapePng(capeId ? base64ToBytes(await capeToDataUrl(capeId)) : null).catch(() => {});
-    }
+    if (renderer) await applySelectedCape(capeId);
   }
 
   async function saveCape() {
@@ -615,8 +651,8 @@ const SkinsPage: Component = () => {
                   <For each={capes()}>
                     {(cape) => (
                       <button type="button" role="radio" aria-checked={selectedCape() === cape.id} disabled={capeBusy()} class={`cape-option ${selectedCape() === cape.id ? 'is-selected' : ''}`} onClick={() => void chooseCape(cape.id)}>
-                        <Show when={cape.url}>
-                          <img class="cape-swatch" src={cape.url!} alt="" loading="lazy" referrerpolicy="no-referrer" />
+                        <Show when={capeSwatches()[cape.id]} fallback={<span class="cape-swatch cape-swatch-fallback" aria-hidden="true" />}>
+                          <img class="cape-swatch" src={capeSwatches()[cape.id]} alt="" referrerpolicy="no-referrer" />
                         </Show>
                         <span>{cape.alias ?? cape.id}</span>
                         <Show when={cape.state === 'ACTIVE'}>

@@ -329,6 +329,23 @@ const LibraryPage: Component = () => {
     setPathError(null);
   }
 
+  async function browsePath() {
+    const modal = pathModal();
+    if (!modal) return;
+    try {
+      const picked =
+        modal.mode === 'import'
+          ? await app.bridge.pick_backup_file()
+          : await app.bridge.pick_export_destination(modal.instance?.name ?? 'instance');
+      if (picked) {
+        setPathValue(picked);
+        setPathError(null);
+      }
+    } catch (err) {
+      setPathError(errorMessage(err));
+    }
+  }
+
   async function submitPath() {
     const modal = pathModal();
     if (!modal) return;
@@ -396,7 +413,7 @@ const LibraryPage: Component = () => {
             options={SORT_OPTIONS}
           />
           <Button icon="upload" onClick={() => openPath('import')} title="Restore an instance exported by Verdant">
-            Import backup
+            Import instance
           </Button>
           <Button icon="package" onClick={() => void addPack()} title="Install a .mrpack or CurseForge pack .zip as a new instance">
             Add pack
@@ -808,8 +825,8 @@ const LibraryPage: Component = () => {
       >
         <p class="modal-lead">
           {pathModal()?.mode === 'import'
-            ? 'Pick the .zip produced by “Export”. The instance is restored under a new id; your existing instances are not touched.'
-            : 'The archive contains verdant-instance.json plus the full .minecraft folder. Files from the CAS are copied into the archive.'}
+            ? 'Pick the .zip produced by “Export”. The instance is restored under a new id and your existing instances are not touched. Share the archive with another Verdant user to transfer the whole build.'
+            : 'The archive contains verdant-instance.json, settings, mods, configs and the full .minecraft folder. Send it to another Verdant user; they can import it with Import instance.'}
         </p>
         <Field
           label={pathModal()?.mode === 'import' ? 'Path to backup zip' : 'Save archive as'}
@@ -817,14 +834,19 @@ const LibraryPage: Component = () => {
           error={pathError()}
           hint={pathModal()?.mode === 'import' ? 'Example: D:\\Backups\\cozy-fabric.zip' : 'Use an absolute path or a path relative to the launcher.'}
         >
-          <TextInput
-            id="path-modal-input"
-            data-autofocus
-            value={pathValue()}
-            placeholder="D:\\Backups\\instance.zip"
-            onInput={(e) => setPathValue(e.currentTarget.value)}
-            onKeyDown={(e) => e.key === 'Enter' && void submitPath()}
-          />
+          <div class="path-input-row">
+            <TextInput
+              id="path-modal-input"
+              data-autofocus
+              value={pathValue()}
+              placeholder="D:\\Backups\\instance.zip"
+              onInput={(e) => setPathValue(e.currentTarget.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void submitPath()}
+            />
+            <Button icon="folder" disabled={pathBusy()} onClick={() => void browsePath()}>
+              Browse…
+            </Button>
+          </div>
         </Field>
       </Modal>
 

@@ -1190,6 +1190,14 @@ impl LauncherService {
         listed
     }
 
+    /// Fetch the real cape texture from Mojang's texture host. The 3D preview
+    /// needs the actual PNG bytes, not the procedural swatch fallback.
+    pub async fn fetch_cape_texture(&self, url: &str) -> Result<Vec<u8>> {
+        let normalized = normalize_cape_texture_url(url)?;
+        let response = self.http.get_cached(normalized.as_str(), &[]).await?;
+        Ok(response.body.to_vec())
+    }
+
     pub async fn set_cape(&self, cape_id: Option<&str>, account_id: Option<&str>) -> Result<()> {
         let acc = self.require_microsoft_account(account_id).await?;
         let mut session = self.microsoft_access_token(&acc.id).await?;
@@ -1351,6 +1359,46 @@ struct BrowserLoginState {
     expires_in: u64,
     callback: AsyncMutex<oneshot::Receiver<Result<String>>>,
     task: Mutex<Option<JoinHandle<()>>>,
+}
+
+/// Mojang profile responses still advertise cape textures over plain HTTP.
+/// Only textures.minecraft.net is accepted, and requests are upgraded to HTTPS.
+fn normalize_cape_texture_url(url: &str) -> Result<reqwest::Url> {
+    let mut parsed = reqwest::Url::parse(url).map_err(|_| Error::invalid("Invalid cape URL"))?;
+    if parsed.host_str() != Some("textures.minecraft.net") {
+        return Err(Error::invalid("Unsupported cape texture URL"));
+    }
+    match parsed.scheme() {
+        "https" => Ok(parsed),
+        "http" => {
+            parsed
+                .set_scheme("https")
+                .map_err(|_| Error::invalid("Invalid cape URL"))?;
+            Ok(parsed)
+        }
+        _ => Err(Error::invalid("Unsupported cape texture URL")),
+    }
+}
+
+#[cfg(test)]
+mod cape_url_tests {
+    use super::normalize_cape_texture_url;
+
+    #[test]
+    fn upgrades_profile_cape_urls_to_https() {
+        let url = normalize_cape_texture_url(
+            "http://textures.minecraft.net/texture/28de4a81688ad18b49e735a273e086c18f1e3966956123ccb574034c06f5d336",
+        )
+        .unwrap();
+        assert_eq!(url.scheme(), "https");
+        assert_eq!(url.host_str(), Some("textures.minecraft.net"));
+    }
+
+    #[test]
+    fn rejects_other_hosts_and_schemes() {
+        assert!(normalize_cape_texture_url("https://example.com/cape.png").is_err());
+        assert!(normalize_cape_texture_url("ftp://textures.minecraft.net/cape.png").is_err());
+    }
 }
 
 #[cfg(test)]

@@ -441,6 +441,28 @@ p {
   color: var(--text-3);
 }
 
+.sidebar-update {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(99, 226, 138, 0.35);
+  border-radius: 10px;
+  background: rgba(99, 226, 138, 0.08);
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sidebar-update:hover {
+  background: rgba(99, 226, 138, 0.14);
+}
+
 .avatar {
   display: inline-flex;
   align-items: center;
@@ -3211,6 +3233,10 @@ p {
   border-radius: 3px;
   border: 1px solid var(--border-strong);
 }
+.cape-swatch-fallback {
+  display: inline-block;
+  background: var(--bg-3);
+}
 .capes-loading {
   display: flex;
   align-items: center;
@@ -4023,6 +4049,25 @@ p {
   gap: 8px;
   flex-wrap: wrap;
 }
+.content-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 4px;
+}
+.content-search-row .input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.path-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.path-input-row .input-wrap {
+  flex: 1;
+  min-width: 0;
+}
 .content-thumb {
   overflow: hidden;
   padding: 0;
@@ -4256,4 +4301,35 @@ p {
 .target-select.picker-select {
   min-width: 240px;
   max-width: 360px;
+}
+
+.update-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-2);
+}
+
+.update-version {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.update-available {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.update-available p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
 }

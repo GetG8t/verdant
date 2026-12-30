@@ -5,7 +5,9 @@
 //! and events. No blocking I/O or long computations run on the UI thread.
 
 mod commands;
+mod discord;
 mod jobs;
+mod updater;
 
 use std::sync::Arc;
 
@@ -18,6 +20,7 @@ use verdant_instances::LauncherService;
 
 pub struct AppState {
     pub service: Arc<LauncherService>,
+    pub discord: Arc<discord::DiscordRpc>,
     /// Maps a device-code `flow_id` to the job id used for cancellation.
     pub login_jobs: std::sync::Mutex<std::collections::HashMap<String, String>>,
 }
@@ -39,6 +42,8 @@ pub struct SettingsDto {
     pub theme: String,
     pub reduced_motion: bool,
     pub curseforge_base_url: Option<String>,
+    pub discord_rpc_enabled: bool,
+    pub discord_client_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -139,9 +144,19 @@ pub fn run() {
                 .recv()
                 .map_err(|_| "service init channel closed".to_string())?
                 .map_err(std::io::Error::other)?;
+            let discord_enabled = service
+                .store
+                .setting_blocking("discord_rpc_enabled")
+                .ok()
+                .flatten()
+                .map(|value| value == "true")
+                .unwrap_or(true);
+            let discord_client_id = Some(discord::DEFAULT_APPLICATION_ID.to_string());
+            let discord = Arc::new(discord::DiscordRpc::new(discord_enabled, discord_client_id));
             jobs::start_event_bridges(handle.clone(), service.clone());
             app.manage(AppState {
                 service,
+                discord,
                 login_jobs: std::sync::Mutex::new(std::collections::HashMap::new()),
             });
             Ok(())
@@ -187,6 +202,12 @@ pub fn run() {
             commands::list_logs,
             commands::get_modrinth_project_icons,
             commands::list_screenshots,
+            commands::get_cape_png,
+            commands::pick_backup_file,
+            commands::pick_export_destination,
+            commands::set_discord_rpc,
+            commands::check_for_update,
+            commands::install_update,
             commands::screenshot_thumbnail,
             commands::delete_screenshot,
             commands::set_window_background_mode,

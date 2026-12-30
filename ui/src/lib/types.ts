@@ -96,6 +96,8 @@ export interface AppSettings {
   theme: Theme;
   reduced_motion: boolean;
   curseforge_base_url?: string | null;
+  discord_rpc_enabled?: boolean;
+  discord_client_id?: string | null;
 }
 
 export type CredentialSource = 'environment' | 'keyring' | 'settings' | 'bundled';
@@ -405,4 +407,18 @@ export interface JobEventPayload {
   manual?: ManualDownloadItem[];
   warnings?: string[];
   [key: string]: unknown;
+}
+
+
+export interface UpdateInfo {
+  current_version: string;
+  latest_version: string;
+  available: boolean;
+  title: string;
+  notes: string;
+  html_url: string;
+  published_at?: string | null;
+  asset_name?: string | null;
+  asset_url?: string | null;
+  asset_size?: number | null;
 }

@@ -290,8 +290,9 @@ describe('skin renderer geometry helpers', () => {
           y1: Math.max(...pts.map((p) => p.v)) / s,
         };
       };
-      // Outside of the cape (-z) samples the right-hand panel; the inside (+z)
-      // samples the left-hand panel. x is in cape-net texels at 1x scale.
+      // Minecraft's cape net puts the outside face on the left (x 1..11) and
+      // the inside face on the right (x 12..22). x is in cape-net texels at
+      // 1x scale.
       const expectExtents = (face: FaceName, x0: number, x1: number, y0: number, y1: number) => {
         const r = extents(face);
         expect(r.x0, `${w}x${h} ${face} x0`).toBeCloseTo(x0, 4);
@@ -299,19 +300,22 @@ describe('skin renderer geometry helpers', () => {
         expect(r.y0, `${w}x${h} ${face} y0`).toBeCloseTo(y0, 4);
         expect(r.y1, `${w}x${h} ${face} y1`).toBeCloseTo(y1, 4);
       };
-      expectExtents('-z', 12, 22, 1, 17);
-      expectExtents('+z', 1, 11, 1, 17);
-      expectExtents('+x', 11, 12, 1, 17);
-      expectExtents('-x', 0, 1, 1, 17);
+      expectExtents('-z', 1, 11, 1, 17);
+      expectExtents('+z', 12, 22, 1, 17);
+      expectExtents('+x', 0, 1, 1, 17);
+      expectExtents('-x', 11, 12, 1, 17);
       expectExtents('+y', 1, 11, 0, 1);
       expectExtents('-y', 11, 21, 0, 1);
-      // The +x edge of the cape shows the outer panel's right edge (x=22) at
-      // the back and the inner panel's right edge (x=11) towards the body.
-      const right = verts.filter((v) => faceOf(v) === '+x');
-      const frontEdge = right.find((v) => v.z === CAPE_BOX.z1)!;
-      const backEdge = right.find((v) => v.z === CAPE_BOX.z0)!;
-      expect(frontEdge.u / s).toBeCloseTo(11, 5); // inside face edge (+z)
-      expect(backEdge.u / s).toBeCloseTo(12, 5); // outside face edge (-z)
+      // Seen from behind, the image's left edge (u=1) is the player's +x side.
+      const outsideLeft = verts.filter((v) => faceOf(v) === '-z' && v.x > 0).map((v) => v.u / s);
+      expect(Math.min(...outsideLeft)).toBeCloseTo(1, 4);
+      // The +x side is the player's left edge, which samples the left strip
+      // (x=0..1) of the cape net.
+      const left = verts.filter((v) => faceOf(v) === '+x');
+      const frontEdge = left.find((v) => v.z === CAPE_BOX.z1)!;
+      const backEdge = left.find((v) => v.z === CAPE_BOX.z0)!;
+      expect(frontEdge.u / s).toBeCloseTo(0, 4); // inside face edge (+z)
+      expect(backEdge.u / s).toBeCloseTo(1, 4); // outside face edge (-z)
     }
   });
 
