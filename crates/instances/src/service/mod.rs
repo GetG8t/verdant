@@ -1299,14 +1299,26 @@ impl LauncherService {
     }
 
     pub async fn set_setting(&self, key: &str, value: &str) -> Result<()> {
-        if !["theme", "reduced_motion"].contains(&key) {
+        if ![
+            "theme",
+            "reduced_motion",
+            "new_year_effects_enabled",
+            "new_year_seen_year",
+        ]
+        .contains(&key)
+        {
             return Err(Error::invalid(format!("unknown setting: {key}")));
         }
         if key == "theme" && !["dark", "light", "system"].contains(&value) {
             return Err(Error::invalid("theme must be dark, light or system"));
         }
-        if key == "reduced_motion" && !["true", "false"].contains(&value) {
-            return Err(Error::invalid("reduced_motion must be true or false"));
+        if matches!(key, "reduced_motion" | "new_year_effects_enabled")
+            && !["true", "false"].contains(&value)
+        {
+            return Err(Error::invalid(format!("{key} must be true or false")));
+        }
+        if key == "new_year_seen_year" && value.parse::<i32>().is_err() {
+            return Err(Error::invalid("new_year_seen_year must be a year"));
         }
         self.store.set_setting(key, value).await
     }

@@ -1202,6 +1202,34 @@ async fn settings_page_allowlist_does_not_expose_credential_keys() {
             Err(Error::InvalidInput(_))
         ));
     }
+
+    service
+        .set_setting("new_year_effects_enabled", "false")
+        .await
+        .unwrap();
+    assert_eq!(
+        service
+            .store
+            .setting("new_year_effects_enabled")
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("false")
+    );
+    service
+        .set_setting("new_year_seen_year", "2027")
+        .await
+        .unwrap();
+    assert!(matches!(
+        service
+            .set_setting("new_year_effects_enabled", "maybe")
+            .await,
+        Err(Error::InvalidInput(_))
+    ));
+    assert!(matches!(
+        service.set_setting("new_year_seen_year", "soon").await,
+        Err(Error::InvalidInput(_))
+    ));
 }
 
 #[tokio::test]
