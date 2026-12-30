@@ -26,9 +26,49 @@ import { formatPlaytime, formatRelativeTime, isJobActive, loaderLabel } from '..
 import { loaderAccent } from '../../lib/accents';
 import { toast } from '../../lib/toast';
 import { useWorkspace } from '../../lib/workspace';
-import type { ConflictReport, ContentRecord, HealthReport, JobSnapshot, LogLine, ModrinthVersion, UpdateInstancePatch } from '../../lib/types';
+import type { CfFile, ConflictReport, ContentRecord, HealthReport, JobSnapshot, LogLine, ModrinthVersion, UpdateInstancePatch } from '../../lib/types';
 
 type Tab = 'content' | 'screenshots' | 'logs' | 'crashes' | 'settings';
+
+interface SwitchVersion {
+  id: string;
+  name: string;
+  version: string;
+  channel: string;
+  date?: string | null;
+  detail?: string;
+}
+
+function modrinthSwitchVersion(v: ModrinthVersion): SwitchVersion {
+  return {
+    id: v.id,
+    name: v.name,
+    version: v.version_number,
+    channel: v.version_type ?? 'version',
+    date: v.date_published,
+    detail: `MC ${(v.game_versions ?? []).slice(0, 4).join(', ')}`,
+  };
+}
+
+function curseforgeSwitchVersion(f: CfFile): SwitchVersion {
+  const channel = f.releaseType === 1 ? 'release' : f.releaseType === 2 ? 'beta' : f.releaseType === 3 ? 'alpha' : 'file';
+  const versions = (f.gameVersions ?? []).slice(0, 4).join(', ');
+  return {
+    id: String(f.id),
+    name: f.displayName || f.fileName,
+    version: f.fileName,
+    channel,
+    detail: versions ? `MC ${versions}` : undefined,
+  };
+}
+
+function switchChannelTone(channel: string): 'green' | 'amber' | 'red' | 'neutral' {
+  const value = channel.toLowerCase();
+  if (value === 'release') return 'green';
+  if (value === 'beta') return 'amber';
+  if (value === 'alpha') return 'red';
+  return 'neutral';
+}
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'content', label: 'Content', icon: 'package' },
@@ -71,7 +111,8 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
   const [packError, setPackError] = createSignal<string | null>(null);
   const [dragOver, setDragOver] = createSignal(false);
   const [switchTarget, setSwitchTarget] = createSignal<ContentRecord | null>(null);
-  const [switchVersions, setSwitchVersions] = createSignal<ModrinthVersion[]>([]);
+  const [switchVersions, setSwitchVersions] = createSignal<SwitchVersion[]>([]);
+  const [switchShowAll, setSwitchShowAll] = createSignal(false);
   const [switchLoading, setSwitchLoading] = createSignal(false);
   const [switchError, setSwitchError] = createSignal<string | null>(null);
   const [switchBusyId, setSwitchBusyId] = createSignal<string | null>(null);
@@ -85,6 +126,9 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
         .some((value) => value.toLowerCase().includes(q)),
     );
   });
+  const visibleSwitchVersions = createMemo(() =>
+    switchShowAll() ? switchVersions() : switchVersions().slice(0, 30),
+  );
 
   // ── Logs state ─────────────────────────────────────────────────
   const [logs, setLogs] = createSignal<LogLine[]>([]);
@@ -362,12 +406,18 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
   async function openVersionSwitcher(rec: ContentRecord) {
     setSwitchTarget(rec);
     setSwitchVersions([]);
+    setSwitchShowAll(false);
     setSwitchError(null);
     setSwitchLoading(true);
     try {
       const inst = instance();
-      const versions = await app.bridge.get_modrinth_versions(rec.project_id, inst?.mc_version ?? null, inst?.loader ?? null);
-      setSwitchVersions(versions);
+      if (rec.provider === 'curseforge') {
+        const files = await app.bridge.get_curseforge_files(rec.project_id, inst?.mc_version ?? null, inst?.loader ?? null);
+        setSwitchVersions(files.map(curseforgeSwitchVersion));
+      } else {
+        const versions = await app.bridge.get_modrinth_versions(rec.project_id, inst?.mc_version ?? null, inst?.loader ?? null);
+        setSwitchVersions(versions.map(modrinthSwitchVersion));
+      }
     } catch (err) {
       setSwitchError(errorMessage(err));
     } finally {
@@ -375,13 +425,14 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
     }
   }
 
-  async function pickVersion(version: ModrinthVersion) {
+  async function pickVersion(version: SwitchVersion) {
     const rec = switchTarget();
     if (!rec) return;
     setSwitchBusyId(version.id);
     try {
       await app.bridge.switch_content_version(rec.id, version.id);
       setSwitchTarget(null);
+      await refreshContent();
     } catch (err) {
       setSwitchError(errorMessage(err));
     } finally {
@@ -481,6 +532,16 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
     }
   }
 
+  async function openInstanceFolder() {
+    const current = instance();
+    if (!current) return;
+    try {
+      await app.bridge.open_instance_folder(current.id);
+    } catch (err) {
+      toast.error('Could not open instance folder', errorMessage(err));
+    }
+  }
+
   return (
     <Show when={instance()} fallback={<div class="page"><EmptyState icon="cube" title={ws.booted() ? 'Instance not found' : 'Loading instance…'} description={ws.booted() ? 'It may have been deleted or cloned under a new id.' : undefined} action={<Button icon="home" onClick={() => app.navigate('/')}>Back to library</Button>} /></div>}>
       {(inst) => (
@@ -554,6 +615,7 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                       { label: 'Edit settings', icon: 'edit', onSelect: () => props.navigateTab('settings') },
                       { label: 'Check installation', icon: 'shield', onSelect: () => void refreshHealth() },
                       { label: 'Export instance…', icon: 'upload', onSelect: () => void exportInstance() },
+                      { label: 'Open instance folder', icon: 'folder', onSelect: () => void openInstanceFolder() },
                       {
                         label: 'Copy instance id',
                         icon: 'copy',
@@ -695,7 +757,6 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 <ul class="content-list" aria-label="Installed content list">
                   <For each={filteredContent()}>
                     {(rec) => {
-                      const isModrinth = () => rec.provider === 'modrinth';
                       const [iconFailed, setIconFailed] = createSignal(false);
                       const iconSrc = () => {
                         const meta = rec.meta as { icon_url?: unknown } | null | undefined;
@@ -717,7 +778,9 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                             <strong class="content-name">{rec.name}</strong>
                             <div class="content-meta">
                               <span class="content-file" title={rec.filename}>{rec.filename}</span>
-                              <Badge tone={rec.provider === 'modrinth' ? 'green' : 'amber'}>{rec.provider === 'modrinth' ? 'Modrinth' : 'CurseForge'}</Badge>
+                              <Badge tone={rec.provider === 'modrinth' ? 'green' : rec.provider === 'curseforge' ? 'amber' : 'neutral'}>
+                                {rec.provider === 'modrinth' ? 'Modrinth' : rec.provider === 'curseforge' ? 'CurseForge' : 'Local'}
+                              </Badge>
                               <Badge tone="neutral">{kindLabel(rec.kind)}</Badge>
                               <span class="meta-dim">v{rec.version_id.length > 16 ? `${rec.version_id.slice(0, 12)}…` : rec.version_id}</span>
                               <span class="meta-dim">installed {formatRelativeTime(rec.installed_at)}</span>
@@ -725,10 +788,12 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                           </div>
                           <div class="content-actions">
                             <Toggle checked={rec.enabled} onChange={(v) => void toggleContent(rec, v)} label={rec.enabled ? `Disable ${rec.name}` : `Enable ${rec.name}`} size="sm" />
-                            <Show when={isModrinth() && rec.kind === 'mod'}>
+                            <Show when={(rec.provider === 'modrinth' || rec.provider === 'curseforge') && rec.kind === 'mod'}>
                               <IconButton icon="layers" label={`Switch version of ${rec.name}`} onClick={() => void openVersionSwitcher(rec)} />
                             </Show>
-                            <IconButton icon="refresh" label={`Update ${rec.name}`} onClick={() => void updateContent(rec)} />
+                            <Show when={rec.provider !== 'local'}>
+                              <IconButton icon="refresh" label={`Update ${rec.name}`} onClick={() => void updateContent(rec)} />
+                            </Show>
                             <IconButton icon="trash" label={`Remove ${rec.name}`} onClick={() => void removeContent(rec)} />
                           </div>
                         </li>
@@ -958,7 +1023,7 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
               <EmptyState icon="layers" title="No compatible versions" description="This project publishes no files for this Minecraft version and loader." />
             </Show>
             <ul class="version-list">
-              <For each={switchVersions()}>
+              <For each={visibleSwitchVersions()}>
                 {(v) => {
                   const current = () => v.id === switchTarget()?.version_id;
                   return (
@@ -966,12 +1031,14 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                       <div class="version-main">
                         <strong>{v.name}</strong>
                         <div class="version-meta">
-                          <Badge tone={v.version_type === 'release' ? 'green' : v.version_type === 'beta' ? 'amber' : 'red'}>{v.version_type ?? 'version'}</Badge>
-                          <span class="meta-dim">{v.version_number}</span>
-                          <Show when={v.date_published}>
-                            <span class="meta-dim">{v.date_published!.slice(0, 10)}</span>
+                          <Badge tone={switchChannelTone(v.channel)}>{v.channel}</Badge>
+                          <span class="meta-dim">{v.version}</span>
+                          <Show when={v.date}>
+                            <span class="meta-dim">{v.date!.slice(0, 10)}</span>
                           </Show>
-                          <span class="meta-dim">{v.loaders.slice(0, 3).join(', ')}</span>
+                          <Show when={v.detail}>
+                            <span class="meta-dim">{v.detail}</span>
+                          </Show>
                         </div>
                       </div>
                       <Show when={current()} fallback={<Button size="sm" variant="primary" loading={switchBusyId() === v.id} disabled={switchBusyId() !== null} onClick={() => void pickVersion(v)}>Switch</Button>}>
@@ -982,6 +1049,13 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 }}
               </For>
             </ul>
+            <Show when={switchVersions().length > visibleSwitchVersions().length}>
+              <div class="browse-more">
+                <Button icon="chevron-down" onClick={() => setSwitchShowAll(true)}>
+                  Show all {switchVersions().length} versions
+                </Button>
+              </div>
+            </Show>
           </Modal>
         </div>
       )}

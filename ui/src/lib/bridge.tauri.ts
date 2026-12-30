@@ -76,6 +76,7 @@ export function createTauriBridge(): Bridge {
     clone_instance: (id: string) => call<InstanceRecord>('clone_instance', { id }),
     export_instance: (id: string, destPath: string) => call<void>('export_instance', { id, dest_path: destPath }),
     import_instance: (zipPath: string) => call<InstanceRecord>('import_instance', { zip_path: zipPath }),
+    open_instance_folder: (instanceId: string) => call<void>('open_instance_folder', { instance_id: instanceId }),
     pick_pack_file: () => call<string | null>('pick_pack_file'),
     pick_backup_file: () => call<string | null>('pick_backup_file'),
     pick_export_destination: (suggestedName?: string | null) =>

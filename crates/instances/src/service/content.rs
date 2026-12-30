@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
@@ -505,6 +506,109 @@ impl LauncherService {
     // Manage installed content
     // ------------------------------------------------------------------
 
+    /// Lists stored content and discovers files that were placed or managed
+    /// outside the launcher (manual mods, resource packs and shader packs).
+    pub async fn list_content(&self, instance_id: &str) -> Result<Vec<ContentRecord>> {
+        let instance = self.store.get_instance(instance_id).await?;
+        let game_dir = self.paths.game_dir(&instance.id);
+        let existing = self.store.list_content(&instance.id).await?;
+        let mut known: HashSet<String> = existing
+            .iter()
+            .filter_map(|rec| content_relative_path(rec).ok())
+            .map(|rel| rel.to_ascii_lowercase())
+            .collect();
+        let mut found: HashSet<String> = HashSet::new();
+
+        for kind in [
+            ContentKind::Mod,
+            ContentKind::ResourcePack,
+            ContentKind::Shader,
+        ] {
+            let Some(folder) = kind.folder() else {
+                continue;
+            };
+            let dir = game_dir.join(folder);
+            let entries = match std::fs::read_dir(&dir) {
+                Ok(entries) => entries,
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(err) => return Err(err.into()),
+            };
+            for entry in entries.flatten() {
+                let raw_name = entry.file_name().to_string_lossy().to_string();
+                let is_dir = entry.path().is_dir();
+                let (filename, enabled) = match raw_name.strip_suffix(".disabled") {
+                    Some(canonical) => (canonical.to_string(), false),
+                    None => (raw_name.clone(), true),
+                };
+                if filename.is_empty() || filename.starts_with('.') {
+                    continue;
+                }
+                let lower = filename.to_ascii_lowercase();
+                let acceptable = match kind {
+                    ContentKind::Mod => {
+                        !is_dir && (lower.ends_with(".jar") || lower.ends_with(".zip"))
+                    }
+                    ContentKind::ResourcePack | ContentKind::Shader => {
+                        is_dir || lower.ends_with(".zip")
+                    }
+                    _ => false,
+                };
+                if !acceptable {
+                    continue;
+                }
+                let rel = format!("{folder}/{filename}");
+                let key = rel.to_ascii_lowercase();
+                found.insert(key.clone());
+                if known.contains(&key) {
+                    continue;
+                }
+                let installed_at = entry
+                    .metadata()
+                    .ok()
+                    .and_then(|meta| meta.modified().ok())
+                    .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                    .map(|dur| dur.as_millis() as i64)
+                    .unwrap_or_else(now_millis);
+                let name = if is_dir {
+                    filename.clone()
+                } else {
+                    Path::new(&filename)
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .unwrap_or(&filename)
+                        .to_string()
+                };
+                let record = ContentRecord {
+                    id: format!("local:{}:{rel}", instance.id),
+                    instance_id: instance.id.clone(),
+                    provider: Provider::Local,
+                    project_id: String::new(),
+                    version_id: "local".into(),
+                    name,
+                    filename,
+                    kind,
+                    enabled,
+                    installed_at,
+                    meta: json!({"relative_path": rel, "local": true}),
+                };
+                self.store.upsert_content(&record).await?;
+                known.insert(key);
+            }
+        }
+
+        for rec in existing
+            .iter()
+            .filter(|rec| rec.provider == Provider::Local)
+        {
+            if let Ok(rel) = content_relative_path(rec) {
+                if !found.contains(&rel.to_ascii_lowercase()) {
+                    self.store.delete_content_row(&rec.id).await?;
+                }
+            }
+        }
+        self.store.list_content(&instance.id).await
+    }
+
     pub async fn set_content_enabled(&self, id: &str, enabled: bool) -> Result<ContentRecord> {
         let rec = self.store.get_content(id).await?;
         let game_dir = self.paths.game_dir(&rec.instance_id);
@@ -543,6 +647,9 @@ impl LauncherService {
             if candidate.is_file() {
                 make_tree_writable(candidate)?;
                 tokio::fs::remove_file(candidate).await?;
+            } else if candidate.is_dir() {
+                make_tree_writable(candidate)?;
+                tokio::fs::remove_dir_all(candidate).await?;
             }
         }
         self.store.delete_content_row(id).await?;
@@ -594,6 +701,14 @@ impl LauncherService {
                     )
                     .await?;
                 self.remove_superseded_file(&rec, &outcome).await?;
+                Ok(outcome)
+            }
+            Provider::Local => {
+                let mut outcome = InstallOutcome::default();
+                outcome.warnings.push(format!(
+                    "{} is a local file and is not linked to a provider",
+                    rec.name
+                ));
                 Ok(outcome)
             }
             Provider::CurseForge => {
@@ -652,6 +767,11 @@ impl LauncherService {
                 .push(format!("{} is already using this version", rec.name));
             outcome.installed.push(rec);
             return Ok(outcome);
+        }
+        if rec.provider == Provider::Local {
+            return Err(Error::invalid(
+                "Local files are not linked to a provider and cannot switch versions",
+            ));
         }
         if rec.provider == Provider::CurseForge {
             let project_id = rec.project_id.parse::<u64>().map_err(|_| {

@@ -876,3 +876,55 @@ fn base_content(instance_id: &str, id: &str, filename: &str, kind: ContentKind) 
         meta: serde_json::json!({}),
     }
 }
+
+#[tokio::test]
+async fn discovers_local_mods_and_folders_and_can_toggle_and_remove_them() {
+    let (_dir, service, _server) = test_service().await;
+    let instance = service
+        .create_instance(
+            "Local Pack",
+            "1.21.1",
+            Loader::Fabric,
+            Some("0.16.10"),
+            None,
+        )
+        .await
+        .unwrap();
+    let game_dir = service.paths.game_dir(&instance.id);
+    let mods = game_dir.join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+    std::fs::write(mods.join("community-mod.jar"), b"jar").unwrap();
+    std::fs::write(mods.join("old-mod.jar.disabled"), b"jar").unwrap();
+
+    let content = service.list_content(&instance.id).await.unwrap();
+    assert_eq!(content.len(), 2);
+    assert!(content.iter().all(|item| item.provider == Provider::Local));
+    let community = content
+        .iter()
+        .find(|item| item.name == "community-mod")
+        .unwrap();
+    assert!(community.enabled);
+    let disabled = content.iter().find(|item| item.name == "old-mod").unwrap();
+    assert!(!disabled.enabled);
+
+    service
+        .set_content_enabled(&disabled.id, true)
+        .await
+        .unwrap();
+    assert!(mods.join("old-mod.jar").is_file());
+    assert!(!mods.join("old-mod.jar.disabled").exists());
+    service.remove_content(&community.id).await.unwrap();
+    assert!(!mods.join("community-mod.jar").exists());
+
+    let packs = game_dir.join("resourcepacks").join("local-pack");
+    std::fs::create_dir_all(&packs).unwrap();
+    std::fs::write(packs.join("pack.mcmeta"), b"{}").unwrap();
+    let content = service.list_content(&instance.id).await.unwrap();
+    let local_pack = content
+        .iter()
+        .find(|item| item.kind == ContentKind::ResourcePack)
+        .unwrap();
+    assert_eq!(local_pack.name, "local-pack");
+    service.remove_content(&local_pack.id).await.unwrap();
+    assert!(!packs.exists());
+}

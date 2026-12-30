@@ -120,6 +120,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
   const [detailError, setDetailError] = createSignal<string | null>(null);
   const [selectedVersion, setSelectedVersion] = createSignal('');
   const [selectedFile, setSelectedFile] = createSignal('');
+  const [showAllVersions, setShowAllVersions] = createSignal(false);
   const [installing, setInstalling] = createSignal(false);
   const [installError, setInstallError] = createSignal<string | null>(null);
   const [lightbox, setLightbox] = createSignal<PreviewImage | null>(null);
@@ -152,6 +153,8 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
     if (source() === 'modrinth') return markupToText(project()?.body ?? '');
     return markupToText(cfProject()?.description ?? '');
   });
+  const visibleVersions = createMemo(() => (showAllVersions() ? versions() : versions().slice(0, 30)));
+  const visibleFiles = createMemo(() => (showAllVersions() ? files() : files().slice(0, 30)));
 
   onMount(() => {
     // Default to an instance that makes sense for the selected kind.
@@ -264,6 +267,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
     setFiles([]);
     setSelectedVersion('');
     setSelectedFile('');
+    setShowAllVersions(false);
     setDetailError(null);
     setInstallError(null);
     setDetailLoading(true);
@@ -643,7 +647,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
               <div class="detail-head">
                 <div class="browse-icon browse-icon-large" aria-hidden="true">
                   <Show when={row().icon} fallback={<span class="browse-icon-fallback">{row().title.slice(0, 2).toUpperCase()}</span>}>
-                    <img src={row().icon!} alt="" />
+                    <img src={row().icon!} alt="" loading="lazy" decoding="async" />
                   </Show>
                 </div>
                 <div>
@@ -669,7 +673,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
                         title={img.title}
                         onClick={() => setLightbox(img)}
                       >
-                        <img src={img.url} alt={img.title} loading="lazy" referrerpolicy="no-referrer" />
+                        <img src={img.url} alt={img.title} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
                       </button>
                     )}
                   </For>
@@ -708,7 +712,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
                   <EmptyState icon="layers" title="No versions found" description={isModpack() ? 'This project has no .mrpack archives.' : targetInstance() ? `No files match Minecraft ${targetInstance()!.mc_version} / ${loaderLabel(targetInstance()!.loader)}.` : 'This project has no versions.'} />
                 </Show>
                 <ul class="version-list" aria-label="Available versions">
-                  <For each={versions()}>
+                  <For each={visibleVersions()}>
                     {(v) => (
                       <li class={`version-row version-selectable ${selectedVersion() === v.id ? 'is-current' : ''}`}>
                         <label class="version-label">
@@ -737,7 +741,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
                   <EmptyState icon="layers" title="No matching files" description={isModpack() ? 'CurseForge returned no pack archives for this project.' : 'CurseForge returned no files for the selected instance.'} />
                 </Show>
                 <ul class="version-list" aria-label="Available CurseForge files">
-                  <For each={files()}>
+                  <For each={visibleFiles()}>
                     {(f) => (
                       <li class={`version-row version-selectable ${selectedFile() === String(f.id) ? 'is-current' : ''}`}>
                         <label class="version-label">
@@ -765,6 +769,14 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
                 <p class="panel-foot">
                   Some CurseForge authors disable third-party downloads. Verdant installs everything else, then lists those files with a link so you can add them manually — it never bypasses distribution settings.
                 </p>
+              </Show>
+
+              <Show when={source() === 'modrinth' ? versions().length > visibleVersions().length : files().length > visibleFiles().length}>
+                <div class="browse-more">
+                  <Button icon="chevron-down" onClick={() => setShowAllVersions(true)}>
+                    Show all {source() === 'modrinth' ? versions().length : files().length} versions
+                  </Button>
+                </div>
               </Show>
 
               <Show when={!isModpack() && targetInstance()}>

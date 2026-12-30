@@ -208,6 +208,7 @@ pub fn run() {
             commands::set_discord_rpc,
             commands::check_for_update,
             commands::install_update,
+            commands::open_instance_folder,
             commands::screenshot_thumbnail,
             commands::delete_screenshot,
             commands::set_window_background_mode,

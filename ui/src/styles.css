@@ -1491,6 +1491,10 @@ p {
   animation: fade-in var(--dur-fast) var(--ease-out);
   overflow-y: auto;
 }
+.modal-backdrop {
+  background: rgba(4, 6, 8, 0.74);
+  backdrop-filter: none;
+}
 @keyframes fade-in {
   from {
     opacity: 0;

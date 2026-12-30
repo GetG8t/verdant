@@ -579,6 +579,11 @@ async fn instance_command(ctx: &Ctx, command: InstanceCommand) -> Result<()> {
                             )
                             .await?
                     }
+                    Provider::Local => {
+                        return Err(Error::invalid(
+                            "local content is discovered from the instance folder and cannot be installed from a provider",
+                        ));
+                    }
                     Provider::CurseForge => {
                         let mod_id: u64 = source
                             .as_deref()
@@ -804,6 +809,7 @@ async fn content_command(ctx: &Ctx, command: ContentCommand) -> Result<()> {
                         .await?;
                     print_json(&page)
                 }
+                Provider::Local => Err(Error::invalid("local is not a remote content provider")),
             }
         }
         ContentCommand::Resolve {
@@ -824,6 +830,7 @@ async fn content_command(ctx: &Ctx, command: ContentCommand) -> Result<()> {
                         .await?;
                     print_json(&plan)
                 }
+                Provider::Local => Err(Error::invalid("local is not a remote content provider")),
                 Provider::CurseForge => {
                     let mod_id: u64 = project.parse().map_err(|_| {
                         Error::invalid("CurseForge resolve requires a numeric project id")

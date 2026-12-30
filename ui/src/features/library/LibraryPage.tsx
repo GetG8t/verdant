@@ -376,12 +376,21 @@ const LibraryPage: Component = () => {
     }
   }
 
+  async function openFolder(inst: InstanceRecord) {
+    try {
+      await app.bridge.open_instance_folder(inst.id);
+    } catch (err) {
+      toast.error('Could not open instance folder', errorMessage(err));
+    }
+  }
+
   function openMenu(e: MouseEvent, inst: InstanceRecord) {
     openAt(
       e,
       [
         { label: 'Play', icon: 'play', disabled: !activeAccount() || isLaunchRunning(ws.jobs(), inst.name), onSelect: () => void play(inst) },
         { label: 'Open instance', icon: 'cube', onSelect: () => app.navigate(`/instance/${inst.id}`) },
+        { label: 'Open folder', icon: 'folder', onSelect: () => void openFolder(inst) },
         { label: 'Install / repair', icon: 'download', onSelect: () => void install(inst) },
         { label: 'Edit settings', icon: 'edit', onSelect: () => openEdit(inst) },
         { label: 'Clone', icon: 'copy', separatorBefore: true, onSelect: () => void clone(inst) },

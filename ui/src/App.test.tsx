@@ -264,7 +264,7 @@ describe('App shell with the mock bridge', () => {
     fireEvent.input(screen.getByLabelText('Search installed content'), { target: { value: 'lithium' } });
     await waitFor(() => expect(screen.queryByText('Sodium')).toBeNull());
     expect(screen.getByText('Lithium')).toBeTruthy();
-    expect(screen.getByText('1 of 5')).toBeTruthy();
+    expect(screen.getByText('1 of 6')).toBeTruthy();
   });
 
   it('toggles Discord Rich Presence without exposing an application id field', async () => {
@@ -285,6 +285,30 @@ describe('App shell with the mock bridge', () => {
     expect(await screen.findByText('Up to date', {}, { timeout: 4000 })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     expect(await screen.findByText('Up to date', {}, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it('shows local files in the instance content and hides remote-only actions', async () => {
+    render(() => <App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Cozy Fabric' }, { timeout: 4000 }));
+    expect(await screen.findByText('Custom Local Mod', {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Switch version of Custom Local Mod' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Update Custom Local Mod' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Disable Custom Local Mod' })).toBeTruthy();
+  });
+
+  it('lists CurseForge files in the instance version switcher', async () => {
+    render(() => <App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Skyblock Studio' }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch version of Just Enough Items' }, { timeout: 4000 }));
+    expect(await screen.findByRole('dialog', { name: /Versions · Just Enough Items/i }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Switch' }, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it('opens the instance folder from the actions menu', async () => {
+    render(() => <App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Cozy Fabric' }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Instance actions' }, { timeout: 4000 }));
+    expect(await screen.findByRole('menuitem', { name: 'Open instance folder' })).toBeTruthy();
   });
 
   it('exports an instance to the picked destination', async () => {

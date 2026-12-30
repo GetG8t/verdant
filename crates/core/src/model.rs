@@ -75,6 +75,8 @@ pub enum Provider {
     Modrinth,
     #[serde(rename = "curseforge")]
     CurseForge,
+    #[serde(rename = "local")]
+    Local,
 }
 
 impl Provider {
@@ -82,12 +84,14 @@ impl Provider {
         match self {
             Self::Modrinth => "modrinth",
             Self::CurseForge => "curseforge",
+            Self::Local => "local",
         }
     }
     pub fn display_name(self) -> &'static str {
         match self {
             Self::Modrinth => "Modrinth",
             Self::CurseForge => "CurseForge",
+            Self::Local => "Local",
         }
     }
 }
@@ -105,6 +109,7 @@ impl FromStr for Provider {
         match value.trim().to_ascii_lowercase().as_str() {
             "modrinth" | "mr" => Ok(Self::Modrinth),
             "curseforge" | "cf" => Ok(Self::CurseForge),
+            "local" => Ok(Self::Local),
             other => Err(Error::invalid(format!("unknown provider: {other}"))),
         }
     }

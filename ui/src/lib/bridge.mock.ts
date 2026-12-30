@@ -468,6 +468,7 @@ export function createMockBridge(): Bridge {
     { id: 'c-iris', instance_id: instances[0].id, provider: 'modrinth', project_id: 'YL57xq9U', version_id: '1.8.1+mc1.21.1', name: 'Iris Shaders', filename: 'iris-fabric-1.8.1+mc1.21.1.jar', kind: 'mod', enabled: false, installed_at: now() - 1000 * 60 * 60 * 18, meta: {} },
     { id: 'c-fapi', instance_id: instances[0].id, provider: 'modrinth', project_id: 'P7dR8mSH', version_id: '0.116.0+1.21.1', name: 'Fabric API', filename: 'fabric-api-0.116.0+1.21.1.jar', kind: 'mod', enabled: true, installed_at: now() - 1000 * 60 * 60 * 20, meta: {} },
     { id: 'c-faithful', instance_id: instances[0].id, provider: 'modrinth', project_id: 'bGWb92sn', version_id: '8.4.0', name: 'Faithful 32×', filename: 'Faithful 32x - 1.21.zip', kind: 'resourcepack', enabled: true, installed_at: now() - 1000 * 60 * 60 * 16, meta: {} },
+    { id: 'c-local', instance_id: instances[0].id, provider: 'local', project_id: '', version_id: 'local', name: 'Custom Local Mod', filename: 'custom-local-mod.jar', kind: 'mod', enabled: true, installed_at: now() - 1000 * 60 * 60 * 14, meta: { relative_path: 'mods/custom-local-mod.jar', local: true } },
     // Skyblock Studio
     { id: 'c-jei', instance_id: instances[1].id, provider: 'curseforge', project_id: '238222', version_id: '5724001', name: 'Just Enough Items', filename: 'jei-1.21.1-neoforge-19.18.6.110.jar', kind: 'mod', enabled: true, installed_at: now() - 1000 * 60 * 60 * 29, meta: { relative_path: 'mods/jei-1.21.1-neoforge-19.18.6.110.jar' } },
     { id: 'c-jei-old', instance_id: instances[1].id, provider: 'curseforge', project_id: '238222', version_id: '5640000', name: 'Just Enough Items (old)', filename: 'jei-1.21.1-neoforge-19.16.1.99.jar', kind: 'mod', enabled: false, installed_at: now() - 1000 * 60 * 60 * 40, meta: { relative_path: 'mods/jei-1.21.1-neoforge-19.16.1.99.jar' } },
@@ -665,7 +666,7 @@ export function createMockBridge(): Bridge {
       if (crashing.has(instance.name)) {
         crashing.delete(instance.name);
         const name = 'crash-2026-12-26_14.32.08-client.txt';
-        const report = `---- Minecraft Crash Report ----\n// Who set us up the TNT?\n\nTime: 2026-12-26 14:32:08\nDescription: Ticking world entity (fixture crash)\n\njava.lang.NullPointerException: Cannot invoke "World.getBlockState(BlockPos)" because "world" is null\n\tat net.minecraft.world.entity.Entity.tick(Entity.java:1234)\n\tat net.minecraft.client.multiplayer.ClientLevel.tickEntities(ClientLevel.java:567)\n\tat net.minecraft.client.Minecraft.tick(Minecraft.java:890)\n\n-- System Details --\nMinecraft Version: ${instance.mc_version}\nMod Loader: ${instance.loader} ${instance.loader_version ?? ''}\nOperating System: Windows 11 (amd64) — simulated fixture\nJava Version: 21.0.5, Eclipse Adoptium\nLaunched by: Verdant Launcher 0.2.0\n\n-- Affected mods --\n${content
+        const report = `---- Minecraft Crash Report ----\n// Who set us up the TNT?\n\nTime: 2026-12-26 14:32:08\nDescription: Ticking world entity (fixture crash)\n\njava.lang.NullPointerException: Cannot invoke "World.getBlockState(BlockPos)" because "world" is null\n\tat net.minecraft.world.entity.Entity.tick(Entity.java:1234)\n\tat net.minecraft.client.multiplayer.ClientLevel.tickEntities(ClientLevel.java:567)\n\tat net.minecraft.client.Minecraft.tick(Minecraft.java:890)\n\n-- System Details --\nMinecraft Version: ${instance.mc_version}\nMod Loader: ${instance.loader} ${instance.loader_version ?? ''}\nOperating System: Windows 11 (amd64) — simulated fixture\nJava Version: 21.0.5, Eclipse Adoptium\nLaunched by: Verdant Launcher 0.2.1\n\n-- Affected mods --\n${content
           .filter((c) => c.instance_id === instance.id && c.enabled && c.kind === 'mod')
           .map((c) => `${c.name} ${c.version_id} (${c.filename})`)
           .join('\n') || 'none'}\n\n-- Access token redaction note --\nTokens passed with --accessToken are masked as <redacted> by the launcher.`;
@@ -815,6 +816,10 @@ export function createMockBridge(): Bridge {
       findInstance(id);
       if (!destPath.toLowerCase().endsWith('.zip')) throw { code: 'invalid_input', message: 'The export path must end with .zip' };
     },
+    async open_instance_folder(instanceId: string) {
+      await sleep(40);
+      findInstance(instanceId);
+    },
     async import_instance(zipPath: string) {
       await sleep(300);
       if (!zipPath.toLowerCase().endsWith('.zip')) throw { code: 'invalid_input', message: 'The backup path must end with .zip' };
@@ -954,6 +959,28 @@ export function createMockBridge(): Bridge {
       await sleep(50);
       const rec = content.find((c) => c.id === id);
       if (!rec) throw { code: 'not_found', message: 'Content item not found' };
+      if (rec.provider === 'curseforge') {
+        const cfItem = CF_CATALOG.find((item) => String(item.id) === rec.project_id);
+        const targetFile = cfItem ? ensureCfFiles(cfItem).find((f) => String(f.id) === String(versionId)) : undefined;
+        if (!cfItem || !targetFile) throw { code: 'not_found', message: 'Version is no longer available' };
+        const job = makeJob('content', `Switching ${rec.name}`);
+        runSteps(
+          job,
+          [
+            { at: 0.1, progress: 0.2, message: `Downloading ${targetFile.fileName}…` },
+            { at: 0.5, progress: 0.6, message: 'Verifying checksums…' },
+            { at: 0.85, progress: 0.9, message: 'Removing previous version…' },
+          ],
+          1400,
+          () => {
+            content.splice(content.indexOf(rec), 1);
+            const updated: ContentRecord = { ...rec, version_id: String(targetFile.id), filename: targetFile.fileName, name: cfItem.name, installed_at: now() };
+            content.push(updated);
+            finishJob(job, 'completed', `Installed 1 file(s) · switched to ${targetFile.displayName}`);
+          },
+        );
+        return { ...job };
+      }
       const item = MODRINTH_CATALOG.find((m) => m.id === rec.project_id);
       const versions = item ? ensureVersions(item) : [];
       const target = versions.find((v) => v.id === versionId);
@@ -1526,15 +1553,15 @@ export function createMockBridge(): Bridge {
     async check_for_update(): Promise<UpdateInfo> {
       await sleep(40);
       return {
-        current_version: '0.2.0',
-        latest_version: '0.2.0',
+        current_version: '0.2.1',
+        latest_version: '0.2.1',
         available: false,
-        title: 'Verdant 0.2.0',
+        title: 'Verdant 0.2.1',
         notes: '',
         html_url: 'https://github.com/GetG8t/verdant/releases',
         published_at: null,
-        asset_name: 'Verdant_0.2.0_x64-setup.exe',
-        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.2.0/Verdant_0.2.0_x64-setup.exe',
+        asset_name: 'Verdant_0.2.1_x64-setup.exe',
+        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.2.0/Verdant_0.2.1_x64-setup.exe',
         asset_size: 4_700_000,
       };
     },

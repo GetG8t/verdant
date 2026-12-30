@@ -52,6 +52,7 @@ export interface Bridge {
   clone_instance(id: string): Promise<InstanceRecord>;
   export_instance(id: string, destPath: string): Promise<void>;
   import_instance(zipPath: string): Promise<InstanceRecord>;
+  open_instance_folder(instanceId: string): Promise<void>;
   /** Native file picker for `.mrpack` / CurseForge pack archives. */
   pick_pack_file(): Promise<string | null>;
   pick_backup_file(): Promise<string | null>;

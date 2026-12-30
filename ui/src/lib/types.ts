@@ -10,7 +10,7 @@ export type Theme = 'dark' | 'light' | 'system';
 export type Loader = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge';
 export const LOADERS: Loader[] = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'];
 
-export type Provider = 'modrinth' | 'curseforge';
+export type Provider = 'modrinth' | 'curseforge' | 'local';
 export type ContentKind = 'mod' | 'modpack' | 'resourcepack' | 'shader' | 'datapack' | 'world' | 'unknown';
 /** Catalog kinds that can be browsed. */
 export type BrowseKind = 'mod' | 'modpack' | 'resourcepack' | 'shader';

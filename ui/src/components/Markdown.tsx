@@ -12,7 +12,8 @@ const MAX_SOURCE_CHARS = 8000;
 
 export function markupToText(input: string): string {
   if (!input) return '';
-  const withoutImages = input.replace(/!\[([^\]]*)\]\([^)\s]+(?:\s+"[^"]*")?\)/g, '$1');
+  const source = input.length > 20000 ? input.slice(0, 20000) : input;
+  const withoutImages = source.replace(/!\[([^\]]*)\]\([^)\s]+(?:\s+"[^"]*")?\)/g, '$1');
   if (typeof DOMParser !== 'undefined') {
     const doc = new DOMParser().parseFromString(withoutImages, 'text/html');
     doc.querySelectorAll('script,style,noscript').forEach((node) => node.remove());

@@ -359,6 +359,20 @@ pub async fn set_discord_rpc(
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn open_instance_folder(
+    state: State<'_, crate::AppState>,
+    instance_id: String,
+) -> IpcResult<()> {
+    let instance = state.service.store.get_instance(&instance_id).await?;
+    let game_dir = state.service.paths.game_dir(&instance.id);
+    std::fs::create_dir_all(&game_dir)
+        .map_err(|err| internal(format!("Could not prepare the instance folder: {err}")))?;
+    open::that_detached(&game_dir)
+        .map_err(|err| internal(format!("Could not open the instance folder: {err}")))?;
+    Ok(())
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn check_for_update(
     state: State<'_, crate::AppState>,
 ) -> IpcResult<crate::updater::UpdateInfo> {
@@ -576,7 +590,7 @@ pub async fn list_content(
     state: State<'_, crate::AppState>,
     instance_id: String,
 ) -> IpcResult<Vec<ContentRecord>> {
-    Ok(state.service.store.list_content(&instance_id).await?)
+    Ok(state.service.list_content(&instance_id).await?)
 }
 
 #[tauri::command(rename_all = "snake_case")]
