@@ -28,6 +28,7 @@ import type {
   SearchCurseforgeArgs,
   SearchHit,
   SearchModrinthArgs,
+  SkinTag,
   SkinRecord,
   SkinVariant,
   UpdateInfo,
@@ -391,7 +392,8 @@ export function createMockBridge(): Bridge {
   };
 
   // ── State ────────────────────────────────────────────────────────────
-  const settings: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null, discord_rpc_enabled: true, discord_client_id: '1587560655253274698' };
+  const settings: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null, discord_rpc_enabled: true, discord_client_id: '1587560655253274698', new_year_effects_enabled: true, new_year_seen_year: null };
+  const SKIN_TAG_COLORS = ['#1bd96a', '#4fb4f6', '#c78bfa', '#f7b04a', '#f472b6', '#f26d6d'];
   const config: IntegrationsConfig = {
     curseforge_configured: true,
     curseforge_source: 'keyring',
@@ -711,6 +713,7 @@ export function createMockBridge(): Bridge {
         hash,
         filename: `${hash}.png`,
         created_at: now() - (index + 1) * 1000 * 60 * 60 * 30,
+        tags: index % 2 === 0 ? [{ name: 'classic', color: '#1bd96a' }, { name: palette, color: '#4fb4f6' }] : [{ name: 'slim', color: '#f7b04a' }],
       };
       skins.push(rec);
       skinBytes.set(rec.id, bytes);
@@ -1363,7 +1366,7 @@ export function createMockBridge(): Bridge {
         throw { code: 'invalid_input', message: `Skin must be 64×64 or 64×32 pixels, got ${size.width}×${size.height}` };
       }
       const hash = fnv1a(bytes);
-      const rec: SkinRecord = { id: uid(), name: trimmed, variant, hash, filename: `${hash}.png`, created_at: now() };
+      const rec: SkinRecord = { id: uid(), name: trimmed, variant, hash, filename: `${hash}.png`, created_at: now(), tags: [] };
       skins.unshift(rec);
       skinBytes.set(rec.id, bytes);
       return { ...rec };
@@ -1391,6 +1394,29 @@ export function createMockBridge(): Bridge {
       if (!rec) throw { code: 'not_found', message: `Skin ${id} was not found` };
       rec.variant = variant;
       return { ...rec };
+    },
+    async set_skin_tags(id: string, tags: SkinTag[]) {
+      await sleep(80);
+      const rec = skins.find((s) => s.id === id);
+      if (!rec) throw { code: 'not_found', message: `Skin ${id} was not found` };
+      const normalized: SkinTag[] = [];
+      for (const raw of tags) {
+        const name = raw.name.trim();
+        if (!name) continue;
+        if (name.length > 24) throw { code: 'invalid_input', message: 'skin tags must be 1..=24 characters' };
+        if (!SKIN_TAG_COLORS.includes(raw.color)) throw { code: 'invalid_input', message: 'skin tag color is not supported' };
+        if (!normalized.some((existing) => existing.name.toLowerCase() === name.toLowerCase())) normalized.push({ name, color: raw.color });
+      }
+      if (normalized.length > 12) throw { code: 'invalid_input', message: 'a skin can have at most 12 tags' };
+      rec.tags = normalized;
+      return { ...rec, tags: rec.tags.map((tag) => ({ ...tag })) };
+    },
+    async reorder_skins(ids: string[]) {
+      await sleep(60);
+      if (ids.length !== skins.length || ids.some((id) => !skins.some((s) => s.id === id))) {
+        throw { code: 'invalid_input', message: 'skin order did not match the saved wardrobe' };
+      }
+      skins.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
     },
     async apply_skin(skinId: string, variant: SkinVariant) {
       await sleep(60);
@@ -1553,15 +1579,15 @@ export function createMockBridge(): Bridge {
     async check_for_update(): Promise<UpdateInfo> {
       await sleep(40);
       return {
-        current_version: '0.2.1',
-        latest_version: '0.2.1',
+        current_version: '0.2.3',
+        latest_version: '0.2.3',
         available: false,
-        title: 'Verdant 0.2.1',
+        title: 'Verdant 0.2.3',
         notes: '',
         html_url: 'https://github.com/GetG8t/verdant/releases',
         published_at: null,
-        asset_name: 'Verdant_0.2.1_x64-setup.exe',
-        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.2.0/Verdant_0.2.1_x64-setup.exe',
+        asset_name: 'Verdant_0.2.3_x64-setup.exe',
+        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.2.3/Verdant_0.2.3_x64-setup.exe',
         asset_size: 4_700_000,
       };
     },
@@ -1576,6 +1602,11 @@ export function createMockBridge(): Bridge {
         settings.theme = theme as AppSettings['theme'];
       } else if (key === 'reduced_motion') {
         settings.reduced_motion = value === true || value === 'true';
+      } else if (key === 'new_year_effects_enabled') {
+        settings.new_year_effects_enabled = value === true || value === 'true';
+      } else if (key === 'new_year_seen_year') {
+        const parsed = Number(value);
+        settings.new_year_seen_year = Number.isFinite(parsed) ? parsed : null;
       } else {
         throw { code: 'invalid_input', message: `unknown setting: ${key}` };
       }

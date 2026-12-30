@@ -587,6 +587,7 @@ pub fn row_to_content(row: &Row<'_>) -> rusqlite::Result<ContentRecord> {
 
 /// Convenience for the skins table, only used by the Tauri facade/tests.
 pub fn row_to_skin(row: &Row<'_>) -> rusqlite::Result<SkinRecord> {
+    let tags_json: String = row.get(6)?;
     Ok(SkinRecord {
         id: row.get(0)?,
         name: row.get(1)?,
@@ -594,5 +595,6 @@ pub fn row_to_skin(row: &Row<'_>) -> rusqlite::Result<SkinRecord> {
         hash: row.get(3)?,
         filename: row.get(4)?,
         created_at: row.get(5)?,
+        tags: verdant_core::model::parse_skin_tags(&tags_json),
     })
 }

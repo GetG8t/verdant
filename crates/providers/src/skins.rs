@@ -8,13 +8,61 @@ use verdant_core::config::Paths;
 use verdant_core::db::Db;
 use verdant_core::fsutil::write_atomic;
 use verdant_core::hash::sha256_hex;
-use verdant_core::model::{now_millis, SkinRecord};
+use verdant_core::model::{now_millis, parse_skin_tags, SkinRecord, SkinTag, SKIN_TAG_COLORS};
 use verdant_core::net::HttpClient;
 use verdant_core::{Error, Result};
 
 pub const MAX_SKIN_BYTES: usize = 1024 * 1024; // 1 MiB is far above any valid 64x64 PNG
 pub const SKIN_VARIANT_CLASSIC: &str = "classic";
 pub const SKIN_VARIANT_SLIM: &str = "slim";
+const SKIN_SELECT: &str =
+    "SELECT id, name, variant, hash, filename, created_at, tags_json FROM skins";
+
+fn skin_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SkinRecord> {
+    let tags_json: String = row.get(6)?;
+    let tags = parse_skin_tags(&tags_json);
+    Ok(SkinRecord {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        variant: row.get(2)?,
+        hash: row.get(3)?,
+        filename: row.get(4)?,
+        created_at: row.get(5)?,
+        tags,
+    })
+}
+
+fn normalize_tags(tags: &[SkinTag]) -> Result<Vec<SkinTag>> {
+    let mut normalized: Vec<SkinTag> = Vec::new();
+    for raw in tags {
+        let name = raw.name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        if name.chars().count() > 24 {
+            return Err(Error::invalid("skin tags must be 1..=24 characters"));
+        }
+        if name.chars().any(|c| c.is_control()) {
+            return Err(Error::invalid("skin tags contain control characters"));
+        }
+        if !SKIN_TAG_COLORS.contains(&raw.color.as_str()) {
+            return Err(Error::invalid("skin tag color is not supported"));
+        }
+        if !normalized
+            .iter()
+            .any(|existing| existing.name.eq_ignore_ascii_case(name))
+        {
+            normalized.push(SkinTag {
+                name: name.to_string(),
+                color: raw.color.clone(),
+            });
+        }
+    }
+    if normalized.len() > 12 {
+        return Err(Error::invalid("a skin can have at most 12 tags"));
+    }
+    Ok(normalized)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SkinInfo {
@@ -91,19 +139,10 @@ impl SkinStore {
     pub async fn list(&self) -> Result<Vec<SkinRecord>> {
         self.db
             .call(|conn| {
-                let mut stmt = conn.prepare(
-                    "SELECT id, name, variant, hash, filename, created_at FROM skins ORDER BY created_at DESC",
-                )?;
-                let rows = stmt.query_map([], |row| {
-                    Ok(SkinRecord {
-                        id: row.get(0)?,
-                        name: row.get(1)?,
-                        variant: row.get(2)?,
-                        hash: row.get(3)?,
-                        filename: row.get(4)?,
-                        created_at: row.get(5)?,
-                    })
-                })?;
+                let mut stmt = conn.prepare(&format!(
+                    "{SKIN_SELECT} ORDER BY sort_order ASC, created_at DESC"
+                ))?;
+                let rows = stmt.query_map([], skin_from_row)?;
                 let mut skins = Vec::new();
                 for row in rows {
                     skins.push(row?);
@@ -132,6 +171,7 @@ impl SkinStore {
             hash: info.sha256.clone(),
             filename: format!("{}.png", info.sha256),
             created_at: now_millis(),
+            tags: Vec::new(),
         };
         let dir = self.dir.clone();
         let file_bytes = bytes.to_vec();
@@ -148,15 +188,24 @@ impl SkinStore {
         let record_for_db = record.clone();
         self.db
             .call(move |conn| {
+                let sort_order: i64 = conn.query_row(
+                    "SELECT COALESCE(MIN(sort_order), 1) - 1 FROM skins",
+                    [],
+                    |row| row.get(0),
+                )?;
+                let tags_json =
+                    serde_json::to_string(&record_for_db.tags).unwrap_or_else(|_| "[]".into());
                 conn.execute(
-                    "INSERT INTO skins(id, name, variant, hash, filename, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    "INSERT INTO skins(id, name, variant, hash, filename, created_at, tags_json, sort_order) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                     rusqlite::params![
                         record_for_db.id,
                         record_for_db.name,
                         record_for_db.variant,
                         record_for_db.hash,
                         record_for_db.filename,
-                        record_for_db.created_at
+                        record_for_db.created_at,
+                        tags_json,
+                        sort_order
                     ],
                 )?;
                 Ok(())
@@ -187,20 +236,7 @@ impl SkinStore {
                     return Ok(None);
                 }
                 Ok(conn
-                    .query_row(
-                        "SELECT id, name, variant, hash, filename, created_at FROM skins WHERE id=?1",
-                        [&id],
-                        |row| {
-                            Ok(SkinRecord {
-                                id: row.get(0)?,
-                                name: row.get(1)?,
-                                variant: row.get(2)?,
-                                hash: row.get(3)?,
-                                filename: row.get(4)?,
-                                created_at: row.get(5)?,
-                            })
-                        },
-                    )
+                    .query_row(&format!("{SKIN_SELECT} WHERE id=?1"), [&id], skin_from_row)
                     .optional()?)
             })
             .await?
@@ -226,25 +262,67 @@ impl SkinStore {
                     return Ok(None);
                 }
                 Ok(conn
-                    .query_row(
-                        "SELECT id, name, variant, hash, filename, created_at FROM skins WHERE id=?1",
-                        [&id],
-                        |row| {
-                            Ok(SkinRecord {
-                                id: row.get(0)?,
-                                name: row.get(1)?,
-                                variant: row.get(2)?,
-                                hash: row.get(3)?,
-                                filename: row.get(4)?,
-                                created_at: row.get(5)?,
-                            })
-                        },
-                    )
+                    .query_row(&format!("{SKIN_SELECT} WHERE id=?1"), [&id], skin_from_row)
                     .optional()?)
             })
             .await?
             .ok_or_else(|| Error::NotFound(format!("skin {skin_id}")))?;
         Ok(record)
+    }
+
+    pub async fn set_tags(&self, skin_id: &str, tags: &[SkinTag]) -> Result<SkinRecord> {
+        let tags = normalize_tags(tags)?;
+        let tags_json = serde_json::to_string(&tags)?;
+        let id = skin_id.to_string();
+        let record = self
+            .db
+            .call(move |conn| {
+                use rusqlite::OptionalExtension;
+                let changed = conn.execute(
+                    "UPDATE skins SET tags_json=?2 WHERE id=?1",
+                    rusqlite::params![id, tags_json],
+                )?;
+                if changed == 0 {
+                    return Ok(None);
+                }
+                Ok(conn
+                    .query_row(&format!("{SKIN_SELECT} WHERE id=?1"), [&id], skin_from_row)
+                    .optional()?)
+            })
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("skin {skin_id}")))?;
+        Ok(record)
+    }
+
+    pub async fn reorder(&self, ids: &[String]) -> Result<()> {
+        let ids = ids.to_vec();
+        self.db
+            .call(move |conn| {
+                let tx = conn.transaction()?;
+                let existing: Vec<String> = {
+                    let mut stmt = tx.prepare("SELECT id FROM skins")?;
+                    let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+                    rows.collect::<rusqlite::Result<Vec<_>>>()?
+                };
+                let mut seen = std::collections::HashSet::new();
+                if ids.len() != existing.len()
+                    || ids.iter().any(|id| !seen.insert(id))
+                    || ids.iter().any(|id| !existing.contains(id))
+                {
+                    return Err(Error::invalid(
+                        "skin order did not match the saved wardrobe",
+                    ));
+                }
+                for (index, id) in ids.iter().enumerate() {
+                    tx.execute(
+                        "UPDATE skins SET sort_order=?2 WHERE id=?1",
+                        rusqlite::params![id, index as i64],
+                    )?;
+                }
+                tx.commit()?;
+                Ok(())
+            })
+            .await
     }
 
     /// Returns the validated PNG bytes for a library entry.
@@ -255,20 +333,7 @@ impl SkinStore {
             .call(move |conn| {
                 use rusqlite::OptionalExtension;
                 let row = conn
-                    .query_row(
-                        "SELECT id, name, variant, hash, filename, created_at FROM skins WHERE id=?1",
-                        [&id],
-                        |row| {
-                            Ok(SkinRecord {
-                                id: row.get(0)?,
-                                name: row.get(1)?,
-                                variant: row.get(2)?,
-                                hash: row.get(3)?,
-                                filename: row.get(4)?,
-                                created_at: row.get(5)?,
-                            })
-                        },
-                    )
+                    .query_row(&format!("{SKIN_SELECT} WHERE id=?1"), [&id], skin_from_row)
                     .optional()?;
                 Ok(row)
             })
@@ -295,20 +360,7 @@ impl SkinStore {
             .call(move |conn| {
                 use rusqlite::OptionalExtension;
                 let row = conn
-                    .query_row(
-                        "SELECT id, name, variant, hash, filename, created_at FROM skins WHERE id=?1",
-                        [&id],
-                        |row| {
-                            Ok(SkinRecord {
-                                id: row.get(0)?,
-                                name: row.get(1)?,
-                                variant: row.get(2)?,
-                                hash: row.get(3)?,
-                                filename: row.get(4)?,
-                                created_at: row.get(5)?,
-                            })
-                        },
-                    )
+                    .query_row(&format!("{SKIN_SELECT} WHERE id=?1"), [&id], skin_from_row)
                     .optional()?;
                 if let Some(record) = &row {
                     conn.execute("DELETE FROM skins WHERE id=?1", [&id])?;
@@ -703,6 +755,90 @@ mod tests {
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].name, "Summer outfit");
         assert_eq!(listed[0].variant, "slim");
+    }
+
+    #[tokio::test]
+    async fn tags_and_manual_order_persist() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::from_root(dir.path());
+        paths.ensure().unwrap();
+        let db = Arc::new(Db::open(&paths.db_path).unwrap());
+        let store = SkinStore::new(&paths, db);
+        let png = encode_png(64, 64);
+        let a = store.import("A", &png, "classic").await.unwrap();
+        let b = store.import("B", &png, "classic").await.unwrap();
+        assert_eq!(
+            store
+                .list()
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|skin| skin.id)
+                .collect::<Vec<_>>(),
+            vec![b.id.clone(), a.id.clone()]
+        );
+
+        let winter = SkinTag {
+            name: "  Winter  ".into(),
+            color: "#4fb4f6".into(),
+        };
+        let event = SkinTag {
+            name: "event".into(),
+            color: "#f7b04a".into(),
+        };
+        let tagged = store
+            .set_tags(
+                &a.id,
+                &[
+                    winter.clone(),
+                    event.clone(),
+                    SkinTag {
+                        name: "winter".into(),
+                        color: "#f26d6d".into(),
+                    },
+                    SkinTag {
+                        name: "".into(),
+                        color: "#1bd96a".into(),
+                    },
+                ],
+            )
+            .await
+            .unwrap();
+        let expected = vec![
+            SkinTag {
+                name: "Winter".into(),
+                color: "#4fb4f6".into(),
+            },
+            event.clone(),
+        ];
+        assert_eq!(tagged.tags, expected);
+        assert!(store
+            .set_tags(
+                &a.id,
+                &[SkinTag {
+                    name: "x".repeat(25),
+                    color: "#1bd96a".into(),
+                }]
+            )
+            .await
+            .is_err());
+        assert!(store
+            .set_tags(
+                &a.id,
+                &[SkinTag {
+                    name: "bad".into(),
+                    color: "#000000".into(),
+                }]
+            )
+            .await
+            .is_err());
+
+        store.reorder(&[a.id.clone(), b.id.clone()]).await.unwrap();
+        let listed = store.list().await.unwrap();
+        assert_eq!(listed[0].id, a.id);
+        assert_eq!(listed[0].tags, expected);
+        assert!(store.reorder(std::slice::from_ref(&a.id)).await.is_err());
+        assert!(store.reorder(&[a.id.clone(), a.id.clone()]).await.is_err());
     }
 
     #[tokio::test]

@@ -244,6 +244,50 @@ describe('App shell with the mock bridge', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Slim' }).getAttribute('aria-selected')).toBe('true'));
   });
 
+  it('adds a colored tag to a wardrobe skin and searches by it', async () => {
+    window.location.hash = '#/skins';
+    render(() => <App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit tags for Verdant classic' }, { timeout: 4000 }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit tags' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Use Sky tag color' }));
+    fireEvent.input(dialog.getByLabelText('Add a tag'), { target: { value: 'Winter' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Save tags' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit tags' })).toBeNull(), { timeout: 4000 });
+    const chip = await screen.findByText('Winter', {}, { timeout: 4000 });
+    expect(chip.getAttribute('style')).toContain('#4fb4f6');
+
+    fireEvent.input(screen.getByLabelText('Search local skins and tags'), { target: { value: 'winter' } });
+    await waitFor(() => expect(screen.getAllByRole('listitem').length).toBe(1));
+  });
+
+  it('reorders wardrobe skins by dragging a card with pointer events', async () => {
+    window.location.hash = '#/skins';
+    render(() => <App />);
+    await screen.findByRole('button', { name: 'Edit tags for Verdant classic' }, { timeout: 4000 });
+    const cards = () => Array.from(document.querySelectorAll<HTMLElement>('.wardrobe-card'));
+    const names = () => cards().map((card) => card.querySelector('.wardrobe-card-text strong')?.textContent ?? '');
+    const first = cards()[0];
+    const target = cards()[2];
+    const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', { value: () => target, configurable: true });
+    try {
+      const down = new Event('pointerdown', { bubbles: true, cancelable: true });
+      Object.assign(down, { button: 0, isPrimary: true, pointerId: 7, clientX: 10, clientY: 10 });
+      first.dispatchEvent(down);
+      const move = new Event('pointermove', { bubbles: true, cancelable: true });
+      Object.assign(move, { pointerId: 7, clientX: 40, clientY: 40 });
+      window.dispatchEvent(move);
+      const up = new Event('pointerup', { bubbles: true });
+      Object.assign(up, { pointerId: 7 });
+      window.dispatchEvent(up);
+      await waitFor(() => expect(names().indexOf('Verdant classic')).toBe(2), { timeout: 4000 });
+    } finally {
+      if (original) Object.defineProperty(document, 'elementFromPoint', original);
+      else delete (document as unknown as { elementFromPoint?: unknown }).elementFromPoint;
+    }
+  });
+
   it('opens the command palette with Ctrl+K and can navigate to Skins', async () => {
     render(() => <App />);
     await screen.findByText('Cozy Fabric', {}, { timeout: 4000 });

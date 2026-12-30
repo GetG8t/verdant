@@ -78,7 +78,9 @@ CREATE TABLE IF NOT EXISTS skins (
     variant TEXT NOT NULL,
     hash TEXT NOT NULL,
     filename TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    sort_order INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS play_sessions (
     id TEXT PRIMARY KEY,
@@ -88,6 +90,38 @@ CREATE TABLE IF NOT EXISTS play_sessions (
     exit_code INTEGER
 );
 "#;
+
+fn migrate_skins(conn: &mut Connection) -> Result<()> {
+    let existing: Vec<String> = {
+        let mut stmt = conn.prepare("PRAGMA table_info(skins)")?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(1))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    if !existing.iter().any(|name| name == "tags_json") {
+        conn.execute(
+            "ALTER TABLE skins ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'",
+            [],
+        )?;
+    }
+    if !existing.iter().any(|name| name == "sort_order") {
+        conn.execute(
+            "ALTER TABLE skins ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+        let ids: Vec<String> = {
+            let mut stmt = conn.prepare("SELECT id FROM skins ORDER BY created_at DESC, id ASC")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        for (index, id) in ids.iter().enumerate() {
+            conn.execute(
+                "UPDATE skins SET sort_order=?2 WHERE id=?1",
+                rusqlite::params![id, index as i64],
+            )?;
+        }
+    }
+    Ok(())
+}
 
 type DbTask = Box<dyn FnOnce(&mut Connection) + Send + 'static>;
 
@@ -110,6 +144,7 @@ impl Db {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch(SCHEMA_V1)?;
+        migrate_skins(&mut conn)?;
         let (tx, rx) = mpsc::channel::<DbTask>();
         let join = std::thread::Builder::new()
             .name("verdant-db".into())
@@ -207,6 +242,51 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(theme, "dark");
+    }
+
+    #[tokio::test]
+    async fn migrates_legacy_skins_table_with_tags_and_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("legacy.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE skins (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    variant TEXT NOT NULL,
+                    hash TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                );
+                INSERT INTO skins VALUES ('old', 'Old', 'classic', 'h1', 'a.png', 10);
+                INSERT INTO skins VALUES ('new', 'New', 'slim', 'h2', 'b.png', 20);",
+            )
+            .unwrap();
+        }
+        let db = Db::open(&path).unwrap();
+        let rows = db
+            .call_blocking(|conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT id, tags_json, sort_order FROM skins ORDER BY sort_order ASC",
+                )?;
+                let rows = stmt.query_map([], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                    ))
+                })?;
+                Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+            })
+            .unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                ("new".to_string(), "[]".to_string(), 0),
+                ("old".to_string(), "[]".to_string(), 1),
+            ]
+        );
     }
 
     #[tokio::test]

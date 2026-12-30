@@ -1,7 +1,7 @@
 {
   "name": "verdant-ui",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.3",
   "type": "module",
   "description": "Verdant — a lightweight, cross-platform Minecraft launcher frontend.",
   "scripts": {

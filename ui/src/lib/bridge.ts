@@ -29,6 +29,7 @@ import type {
   SearchCurseforgeArgs,
   SearchModrinthArgs,
   SkinRecord,
+  SkinTag,
   SkinVariant,
   UpdateInfo,
   UpdateInstancePatch,
@@ -111,6 +112,8 @@ export interface Bridge {
   delete_skin(id: string): Promise<void>;
   rename_skin(id: string, name: string): Promise<SkinRecord>;
   set_skin_variant(id: string, variant: SkinVariant): Promise<SkinRecord>;
+  set_skin_tags(id: string, tags: SkinTag[]): Promise<SkinRecord>;
+  reorder_skins(ids: string[]): Promise<void>;
   apply_skin(skinId: string, variant: SkinVariant, accountId?: string | null): Promise<JobSnapshot>;
   list_capes(accountId?: string | null): Promise<Cape[]>;
   get_cape_png(url: string): Promise<number[]>;

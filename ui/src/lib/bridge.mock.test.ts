@@ -380,6 +380,44 @@ describe('mock bridge', () => {
     await check;
   });
 
+  it('saves skin tags and manual wardrobe order', async () => {
+    const bootP = bridge.bootstrap();
+    await advance(100);
+    const boot = await bootP;
+    const [first, second] = boot.skins;
+    expect(Array.isArray(first.tags)).toBe(true);
+
+    const tagsP = bridge.set_skin_tags(first.id, [
+      { name: '  Winter  ', color: '#4fb4f6' },
+      { name: 'winter', color: '#f26d6d' },
+      { name: 'pvp', color: '#f7b04a' },
+    ]);
+    await advance(100);
+    expect((await tagsP).tags).toEqual([
+      { name: 'Winter', color: '#4fb4f6' },
+      { name: 'pvp', color: '#f7b04a' },
+    ]);
+
+    const invalidP = bridge.set_skin_tags(first.id, [{ name: 'x'.repeat(25), color: '#1bd96a' }]);
+    const invalidCheck = expect(invalidP).rejects.toMatchObject({ code: 'invalid_input' });
+    await advance(100);
+    await invalidCheck;
+
+    const badColorP = bridge.set_skin_tags(first.id, [{ name: 'bad', color: '#000000' }]);
+    const badColorCheck = expect(badColorP).rejects.toMatchObject({ code: 'invalid_input' });
+    await advance(100);
+    await badColorCheck;
+
+    const order = boot.skins.map((skin) => skin.id).reverse();
+    const reorderP = bridge.reorder_skins(order);
+    await advance(100);
+    await reorderP;
+    const afterP = bridge.bootstrap();
+    await advance(100);
+    expect((await afterP).skins.map((skin) => skin.id)).toEqual(order);
+    expect(second.id).toBe(order[order.length - 2]);
+  });
+
   it('launches a fixture game, streams logs and updates playtime', async () => {
     const listP = bridge.list_instances();
     await advance(50);

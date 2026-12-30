@@ -97,6 +97,18 @@ const SettingsPage: Component = () => {
     }
   }
 
+  async function toggleNewYearEffects(next: boolean) {
+    setBusyKey('new_year_effects_enabled');
+    try {
+      await app.bridge.set_setting('new_year_effects_enabled', next);
+      await ws.reload();
+    } catch (err) {
+      toast.error('Could not save New Year preference', friendlyError(err));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -276,6 +288,28 @@ const SettingsPage: Component = () => {
           <Show when={busyKey()}>
             <p class="panel-foot"><span class="spinner" style={{ width: '12px', height: '12px' }} /> Saving…</p>
           </Show>
+        </section>
+
+        <section class="panel settings-card" aria-label="New Year effects">
+          <div class="settings-card-head">
+            <span class="settings-icon"><Icon name="sparkles" size={18} /></span>
+            <div>
+              <h2>New Year effects</h2>
+              <p>Snow, garlands and trees decorate Verdant on December 31 and January 1, with a one-time fireworks greeting when the new year begins.</p>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <strong>Show New Year effects</strong>
+              <span>Turn this off to hide all seasonal decorations and the New Year greeting. The greeting is shown once per year and remembered across restarts.</span>
+            </div>
+            <Toggle
+              checked={ws.settings().new_year_effects_enabled !== false}
+              disabled={busyKey() === 'new_year_effects_enabled'}
+              onChange={(v) => void toggleNewYearEffects(v)}
+              label="Show New Year effects"
+            />
+          </div>
         </section>
 
         <section class="panel settings-card" aria-label="Discord Rich Presence">
@@ -644,7 +678,7 @@ const SettingsPage: Component = () => {
             <span class="settings-icon"><Icon name="sparkles" size={18} /></span>
             <div>
               <h2>About Verdant</h2>
-              <p>Version 0.2.1 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
+              <p>Version 0.2.3 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
             </div>
           </div>
           <p class="about-copy">

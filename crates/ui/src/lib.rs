@@ -44,6 +44,8 @@ pub struct SettingsDto {
     pub curseforge_base_url: Option<String>,
     pub discord_rpc_enabled: bool,
     pub discord_client_id: Option<String>,
+    pub new_year_effects_enabled: bool,
+    pub new_year_seen_year: Option<i32>,
 }
 
 #[derive(Serialize)]
@@ -220,6 +222,8 @@ pub fn run() {
             commands::delete_skin,
             commands::rename_skin,
             commands::set_skin_variant,
+            commands::set_skin_tags,
+            commands::reorder_skins,
             commands::apply_skin,
             commands::list_capes,
             commands::set_cape,

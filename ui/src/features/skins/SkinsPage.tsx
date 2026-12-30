@@ -7,11 +7,19 @@ import { canApplySkins, formatRelativeTime, isJobActive } from '../../lib/format
 import { bytesToBase64 } from '../../lib/png';
 import { toast } from '../../lib/toast';
 import { useWorkspace } from '../../lib/workspace';
-import { capeDataUrl } from './cape';
+import { capeDataUrl, capeIconDataUrl } from './cape';
 import type { OverlayVisibility, SkinRenderer } from './renderer';
-import type { Cape, SkinRecord, SkinVariant } from '../../lib/types';
+import type { Cape, SkinRecord, SkinTag, SkinVariant } from '../../lib/types';
 
 const MAX_CLIENT_BYTES = 1024 * 1024;
+const SKIN_TAG_COLORS = [
+  { value: '#1bd96a', label: 'Mint' },
+  { value: '#4fb4f6', label: 'Sky' },
+  { value: '#c78bfa', label: 'Violet' },
+  { value: '#f7b04a', label: 'Amber' },
+  { value: '#f472b6', label: 'Pink' },
+  { value: '#f26d6d', label: 'Coral' },
+];
 
 function base64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
@@ -55,11 +63,21 @@ const SkinsPage: Component = () => {
   const [renameValue, setRenameValue] = createSignal('');
   const [renameError, setRenameError] = createSignal<string | null>(null);
   const [savingName, setSavingName] = createSignal(false);
+  const [tagTarget, setTagTarget] = createSignal<SkinRecord | null>(null);
+  const [tagInput, setTagInput] = createSignal('');
+  const [tagColor, setTagColor] = createSignal(SKIN_TAG_COLORS[0].value);
+  const [tagDraft, setTagDraft] = createSignal<SkinTag[]>([]);
+  const [tagError, setTagError] = createSignal<string | null>(null);
+  const [savingTags, setSavingTags] = createSignal(false);
+  const [dragSkinId, setDragSkinId] = createSignal<string | null>(null);
+  const [dragOverId, setDragOverId] = createSignal<string | null>(null);
+  const [reordering, setReordering] = createSignal(false);
 
   const skins = createMemo(() => ws.skins());
+  const canReorder = createMemo(() => !search().trim() && !reordering());
   const filteredSkins = createMemo(() => {
     const q = search().trim().toLowerCase();
-    return q ? skins().filter((s) => s.name.toLowerCase().includes(q)) : skins();
+    return q ? skins().filter((s) => s.name.toLowerCase().includes(q) || s.tags.some((tag) => tag.name.toLowerCase().includes(q))) : skins();
   });
 
   const current = createMemo<SkinRecord | null>(() => {
@@ -135,11 +153,15 @@ const SkinsPage: Component = () => {
 
   createEffect(() => {
     for (const cape of capes()) {
-      if (!cape.url || requestedCapeSwatches.has(cape.id)) continue;
+      if (requestedCapeSwatches.has(cape.id)) continue;
       requestedCapeSwatches.add(cape.id);
-      void capePngBytes(cape).then((bytes) => {
+      void capePngBytes(cape).then(async (bytes) => {
         if (!bytes) return;
-        setCapeSwatches((prev) => ({ ...prev, [cape.id]: `data:image/png;base64,${bytesToBase64(bytes)}` }));
+        const icon = await capeIconDataUrl(bytes).catch(() => null);
+        setCapeSwatches((prev) => ({
+          ...prev,
+          [cape.id]: icon ?? `data:image/png;base64,${bytesToBase64(bytes)}`,
+        }));
       }).catch(() => {});
     }
   });
@@ -307,6 +329,147 @@ const SkinsPage: Component = () => {
       setRenameError(errorMessage(err));
     } finally {
       setSavingName(false);
+    }
+  }
+
+  function openTags(rec: SkinRecord) {
+    setTagTarget(rec);
+    setTagDraft(rec.tags.map((tag) => ({ ...tag })));
+    setTagInput('');
+    setTagColor(SKIN_TAG_COLORS[0].value);
+    setTagError(null);
+  }
+
+  function addTag() {
+    const name = tagInput().trim();
+    if (!name) return;
+    if (name.length > 24) {
+      setTagError('A tag must be at most 24 characters.');
+      return;
+    }
+    if (tagDraft().some((existing) => existing.name.toLowerCase() === name.toLowerCase())) {
+      setTagInput('');
+      return;
+    }
+    if (tagDraft().length >= 12) {
+      setTagError('A skin can have at most 12 tags.');
+      return;
+    }
+    setTagDraft([...tagDraft(), { name, color: tagColor() }]);
+    setTagInput('');
+    setTagError(null);
+  }
+
+  function removeTag(name: string) {
+    setTagDraft(tagDraft().filter((item) => item.name !== name));
+  }
+
+  function cycleTagColor(name: string) {
+    setTagDraft((draft) =>
+      draft.map((tag) => {
+        if (tag.name !== name) return tag;
+        const index = SKIN_TAG_COLORS.findIndex((color) => color.value === tag.color);
+        return { ...tag, color: SKIN_TAG_COLORS[(index + 1) % SKIN_TAG_COLORS.length].value };
+      }),
+    );
+  }
+
+  async function saveTags() {
+    const rec = tagTarget();
+    if (!rec || savingTags()) return;
+    setSavingTags(true);
+    setTagError(null);
+    try {
+      await app.bridge.set_skin_tags(rec.id, tagDraft());
+      await ws.reloadSkins();
+      setTagTarget(null);
+      toast.success('Tags saved', rec.name);
+    } catch (err) {
+      setTagError(errorMessage(err));
+    } finally {
+      setSavingTags(false);
+    }
+  }
+
+  let pendingDrag: { id: string; pointerId: number; startX: number; startY: number; active: boolean } | null = null;
+  let suppressClickUntil = 0;
+
+  function clearSkinDrag() {
+    window.removeEventListener('pointermove', onSkinPointerMove);
+    window.removeEventListener('pointerup', onSkinPointerUp);
+    window.removeEventListener('pointercancel', onSkinPointerCancel);
+    document.body.classList.remove('is-skin-reordering');
+    pendingDrag = null;
+    setDragSkinId(null);
+    setDragOverId(null);
+  }
+
+  function beginSkinDrag(e: PointerEvent, rec: SkinRecord) {
+    if (!canReorder() || e.button !== 0 || !e.isPrimary) return;
+    if ((e.target as HTMLElement | null)?.closest('.wardrobe-card-actions')) return;
+    pendingDrag = {
+      id: rec.id,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+    };
+    window.addEventListener('pointermove', onSkinPointerMove, { passive: false });
+    window.addEventListener('pointerup', onSkinPointerUp);
+    window.addEventListener('pointercancel', onSkinPointerCancel);
+  }
+
+  function onSkinPointerMove(e: PointerEvent) {
+    const drag = pendingDrag;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+      drag.active = true;
+      setDragSkinId(drag.id);
+      document.body.classList.add('is-skin-reordering');
+      window.getSelection()?.removeAllRanges();
+    }
+    const card = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-skin-id]');
+    const overId = card?.dataset.skinId ?? null;
+    setDragOverId(overId && overId !== drag.id ? overId : null);
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function onSkinPointerUp(e: PointerEvent) {
+    const drag = pendingDrag;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const draggedId = drag.id;
+    const droppedOn = dragOverId();
+    const moved = drag.active;
+    clearSkinDrag();
+    if (!moved) return;
+    suppressClickUntil = performance.now() + 350;
+    if (droppedOn && droppedOn !== draggedId) void moveSkin(draggedId, droppedOn);
+  }
+
+  function onSkinPointerCancel(e: PointerEvent) {
+    if (!pendingDrag || e.pointerId !== pendingDrag.pointerId) return;
+    clearSkinDrag();
+  }
+
+  onCleanup(clearSkinDrag);
+
+  async function moveSkin(draggedId: string, targetId: string) {
+    if (draggedId === targetId || !canReorder()) return;
+    const order = skins().map((skin) => skin.id);
+    const from = order.indexOf(draggedId);
+    const to = order.indexOf(targetId);
+    if (from === -1 || to === -1) return;
+    order.splice(from, 1);
+    order.splice(to, 0, draggedId);
+    setReordering(true);
+    try {
+      await app.bridge.reorder_skins(order);
+      await ws.reloadSkins();
+    } catch (err) {
+      toast.error('Could not reorder skins', errorMessage(err));
+    } finally {
+      setReordering(false);
     }
   }
 
@@ -510,7 +673,7 @@ const SkinsPage: Component = () => {
           <div class="wardrobe-tools">
             <div class="input-wrap wardrobe-search">
               <Icon name="search" size={15} class="input-icon" />
-              <input class="input has-icon" placeholder="Search skins" aria-label="Search local skins" value={search()} onInput={(e) => setSearch(e.currentTarget.value)} />
+              <input class="input has-icon" placeholder="Search skins and tags" aria-label="Search local skins and tags" value={search()} onInput={(e) => setSearch(e.currentTarget.value)} />
             </div>
             <Show when={!skinPermission().ok}>
               <Banner tone="info" icon="user">
@@ -522,12 +685,17 @@ const SkinsPage: Component = () => {
           <div
             class={`wardrobe-drop ${dragging() ? 'is-over' : ''}`}
             onDragOver={(e) => {
+              if (dragSkinId()) return;
               e.preventDefault();
               e.currentTarget.classList.add('is-over');
               setDragging(true);
             }}
-            onDragLeave={() => setDragging(false)}
+            onDragLeave={(e) => {
+              if (dragSkinId()) return;
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+            }}
             onDrop={(e) => {
+              if (dragSkinId()) return;
               e.preventDefault();
               setDragging(false);
               const file = Array.from(e.dataTransfer?.files ?? []).find((f) => f.type === 'image/png' || f.name.toLowerCase().endsWith('.png'));
@@ -552,14 +720,33 @@ const SkinsPage: Component = () => {
             </Show>
 
             <Show when={skins().length > 0 && filteredSkins().length === 0}>
-              <EmptyState icon="search" title="No skins match" description={`Nothing in your wardrobe is called “${search()}”.`} />
+              <EmptyState icon="search" title="No skins match" description={`Nothing in your wardrobe is named or tagged “${search()}”.`} />
+            </Show>
+
+            <Show when={skins().length > 1}>
+              <p class="wardrobe-reorder-hint">
+                {canReorder() ? 'Drag cards to reorder your wardrobe — the order is saved automatically.' : search().trim() ? 'Clear the search to drag and reorder skins.' : 'Saving wardrobe order…'}
+              </p>
             </Show>
 
             <div class="wardrobe-grid" role="list" aria-label="Saved skins">
               <For each={filteredSkins()}>
                 {(rec) => (
-                  <div role="listitem" class={`wardrobe-card ${selectedId() === rec.id ? 'is-selected' : ''}`}>
-                    <button type="button" class="wardrobe-card-main" onClick={() => void selectSkin(rec.id)} aria-pressed={selectedId() === rec.id}>
+                  <div
+                    role="listitem"
+                    data-skin-id={rec.id}
+                    class={`wardrobe-card ${canReorder() ? 'can-reorder' : ''} ${selectedId() === rec.id ? 'is-selected' : ''} ${dragSkinId() === rec.id ? 'is-dragging' : ''} ${dragOverId() === rec.id ? 'is-drop-target' : ''}`}
+                    onPointerDown={(e) => beginSkinDrag(e, rec)}
+                  >
+                    <button
+                      type="button"
+                      class="wardrobe-card-main"
+                      onClick={() => {
+                        if (performance.now() < suppressClickUntil) return;
+                        void selectSkin(rec.id);
+                      }}
+                      aria-pressed={selectedId() === rec.id}
+                    >
                       <span class="skin-thumb" aria-hidden="true" classList={{ 'has-preview': !!thumbs()[rec.id] }} style={{ 'background-image': thumbs()[rec.id] ? `url("${thumbs()[rec.id]}")` : 'none' }}>
                         <Show when={!thumbs()[rec.id]}>
                           <Icon name="shirt" size={26} />
@@ -570,12 +757,23 @@ const SkinsPage: Component = () => {
                         <small>
                           {rec.variant === 'slim' ? 'Slim' : 'Classic'} · {formatRelativeTime(rec.created_at)}
                         </small>
+                        <Show when={rec.tags.length > 0}>
+                          <span class="wardrobe-tags">
+                            <For each={rec.tags.slice(0, 3)}>
+                              {(tag) => <span class="skin-tag" style={`--tag-color:${tag.color}`}>{tag.name}</span>}
+                            </For>
+                            <Show when={rec.tags.length > 3}>
+                              <span class="skin-tag">+{rec.tags.length - 3}</span>
+                            </Show>
+                          </span>
+                        </Show>
                       </span>
                       <Show when={selectedId() === rec.id}>
                         <span class="wardrobe-check"><Icon name="check" size={12} /></span>
                       </Show>
                     </button>
                     <div class="wardrobe-card-actions">
+                      <IconButton icon="tag" label={`Edit tags for ${rec.name}`} size={14} onClick={() => openTags(rec)} />
                       <IconButton icon="edit" label={`Rename ${rec.name}`} size={14} onClick={() => openRename(rec)} />
                       <IconButton icon="trash" label={`Delete ${rec.name}`} size={14} onClick={() => void deleteSkin(rec)} />
                     </div>
@@ -708,6 +906,81 @@ const SkinsPage: Component = () => {
         </label>
         <Show when={renameError()}>
           <Banner tone="error" icon="error">{renameError()}</Banner>
+        </Show>
+      </Modal>
+
+      <Modal
+        open={tagTarget() !== null}
+        title="Edit tags"
+        size="sm"
+        onClose={() => !savingTags() && setTagTarget(null)}
+        dismissable={!savingTags()}
+        footer={
+          <>
+            <Button variant="ghost" disabled={savingTags()} onClick={() => setTagTarget(null)}>Cancel</Button>
+            <Button variant="primary" loading={savingTags()} disabled={savingTags()} onClick={() => void saveTags()}>Save tags</Button>
+          </>
+        }
+      >
+        <p class="panel-foot">Tags make skins easier to find in search. Use short labels like “winter”, “pvp” or “event”, and give each tag its own color.</p>
+        <div class="tag-editor">
+          <div class="tag-editor-list">
+            <For each={tagDraft()}>
+              {(tag) => (
+                <span class="skin-tag is-editable" style={`--tag-color:${tag.color}`}>
+                  <button type="button" class="skin-tag-color" title="Change tag color" aria-label={`Change color of tag ${tag.name}`} onClick={() => cycleTagColor(tag.name)}>
+                    <span class="tag-color-dot" />
+                  </button>
+                  {tag.name}
+                  <button type="button" class="skin-tag-remove" aria-label={`Remove tag ${tag.name}`} onClick={() => removeTag(tag.name)}>
+                    <Icon name="x" size={11} />
+                  </button>
+                </span>
+              )}
+            </For>
+            <Show when={tagDraft().length === 0}>
+              <span class="tag-editor-empty">No tags yet — add one below.</span>
+            </Show>
+          </div>
+          <div class="tag-editor-color-row">
+            <span class="meta-dim">Color for new tags</span>
+            <div class="tag-color-palette" role="group" aria-label="Tag color for new tags">
+              <For each={SKIN_TAG_COLORS}>
+                {(color) => (
+                  <button
+                    type="button"
+                    class="tag-color-choice"
+                    classList={{ 'is-active': tagColor() === color.value }}
+                    style={`--tag-color:${color.value}`}
+                    aria-label={`Use ${color.label} tag color`}
+                    aria-pressed={tagColor() === color.value}
+                    title={color.label}
+                    onClick={() => setTagColor(color.value)}
+                  />
+                )}
+              </For>
+            </div>
+          </div>
+          <div class="tag-editor-add">
+            <TextInput
+              value={tagInput()}
+              maxLength={24}
+              aria-label="Add a tag"
+              placeholder="Add a tag…"
+              onInput={(e) => setTagInput(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ',') {
+                  e.preventDefault();
+                  addTag();
+                }
+              }}
+            />
+            <Button variant="secondary" icon="plus" disabled={!tagInput().trim()} onClick={() => addTag()}>Add</Button>
+          </div>
+          <span class="meta-dim">{tagDraft().length}/12 tags · click a tag’s dot to recolor it</span>
+        </div>
+        <Show when={tagError()}>
+          <Banner tone="error" icon="error">{tagError()}</Banner>
         </Show>
       </Modal>
     </div>

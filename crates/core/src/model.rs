@@ -263,6 +263,44 @@ pub struct AccountRecord {
     pub created_at: i64,
 }
 
+pub const SKIN_TAG_COLORS: [&str; 6] = [
+    "#1bd96a", "#4fb4f6", "#c78bfa", "#f7b04a", "#f472b6", "#f26d6d",
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SkinTag {
+    pub name: String,
+    pub color: String,
+}
+
+impl SkinTag {
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            color: SKIN_TAG_COLORS[0].to_string(),
+        }
+    }
+}
+
+pub fn parse_skin_tags(raw: &str) -> Vec<SkinTag> {
+    if let Ok(tags) = serde_json::from_str::<Vec<SkinTag>>(raw) {
+        return tags
+            .into_iter()
+            .map(|tag| SkinTag {
+                name: tag.name,
+                color: if SKIN_TAG_COLORS.contains(&tag.color.as_str()) {
+                    tag.color
+                } else {
+                    SKIN_TAG_COLORS[0].to_string()
+                },
+            })
+            .collect();
+    }
+    serde_json::from_str::<Vec<String>>(raw)
+        .map(|names| names.into_iter().map(SkinTag::new).collect())
+        .unwrap_or_default()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SkinRecord {
     pub id: String,
@@ -271,6 +309,7 @@ pub struct SkinRecord {
     pub hash: String,
     pub filename: String,
     pub created_at: i64,
+    pub tags: Vec<SkinTag>,
 }
 
 pub fn now_millis() -> i64 {
@@ -293,6 +332,25 @@ mod tests {
             Provider::CurseForge
         );
         assert!("paper".parse::<Loader>().is_err());
+    }
+
+    #[test]
+    fn skin_tags_parse_colored_and_legacy_values() {
+        assert_eq!(
+            parse_skin_tags(r##"[{"name":"winter","color":"#4fb4f6"}]"##),
+            vec![SkinTag {
+                name: "winter".into(),
+                color: "#4fb4f6".into()
+            }]
+        );
+        assert_eq!(
+            parse_skin_tags(r#"["pvp","event"]"#),
+            vec![SkinTag::new("pvp"), SkinTag::new("event")]
+        );
+        assert_eq!(
+            parse_skin_tags(r##"[{"name":"bad","color":"#000"}]"##),
+            vec![SkinTag::new("bad")]
+        );
     }
 
     #[test]

@@ -24,6 +24,7 @@ import type {
   SearchCurseforgeArgs,
   SearchModrinthArgs,
   SkinRecord,
+  SkinTag,
   SkinVariant,
   UpdateInfo,
   UpdateInstancePatch,
@@ -126,6 +127,8 @@ export function createTauriBridge(): Bridge {
     delete_skin: (id: string) => call<void>('delete_skin', { id }),
     rename_skin: (id: string, name: string) => call<SkinRecord>('rename_skin', { id, name }),
     set_skin_variant: (id: string, variant: SkinVariant) => call<SkinRecord>('set_skin_variant', { id, variant }),
+    set_skin_tags: (id: string, tags: SkinTag[]) => call<SkinRecord>('set_skin_tags', { id, tags }),
+    reorder_skins: (ids: string[]) => call<void>('reorder_skins', { ids }),
     apply_skin: (skinId: string, variant: SkinVariant, accountId?: string | null) =>
       call<JobSnapshot>('apply_skin', { skin_id: skinId, variant, account_id: accountId ?? null }),
     list_capes: (accountId?: string | null) => call<Cape[]>('list_capes', { account_id: accountId ?? null }),

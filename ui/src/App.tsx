@@ -7,6 +7,7 @@ import { dismissToast, toast, toasts } from './lib/toast';
 import { WorkspaceContext, type Workspace } from './lib/workspace';
 import { isJobActive } from './lib/format';
 import { checkForUpdates, updateInfo } from './lib/updates';
+import NewYearEffects from './features/newyear/NewYearEffects';
 import type { AccountRecord, AppSettings, Bootstrap, InstanceRecord, IntegrationsConfig, JobSnapshot, ManualDownloadItem, PackResult, SkinRecord } from './lib/types';
 import './styles.css';
 
@@ -18,7 +19,7 @@ const SkinsPage = lazy(() => import('./features/skins/SkinsPage'));
 const AccountsPage = lazy(() => import('./features/accounts/AccountsPage'));
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'));
 
-const DEFAULT_SETTINGS: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null, discord_rpc_enabled: true, discord_client_id: '1587560655253274698' };
+const DEFAULT_SETTINGS: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null, discord_rpc_enabled: true, discord_client_id: '1587560655253274698', new_year_effects_enabled: true, new_year_seen_year: null };
 const DEFAULT_CONFIG: IntegrationsConfig = {
   curseforge_configured: false,
   curseforge_source: null,
@@ -88,6 +89,7 @@ const App: Component = () => {
   const [installedPack, setInstalledPack] = createSignal<NonNullable<PackResult['data']> | null>(null);
   const [manualQueue, setManualQueue] = createSignal<ManualDownloadItem[]>([]);
   const [draggingPack, setDraggingPack] = createSignal(false);
+  const [draggingPaths, setDraggingPaths] = createSignal<string[]>([]);
   const handledTerminal = new Set<string>();
   const clearedJobs = new Set<string>();
 
@@ -124,6 +126,8 @@ const App: Component = () => {
     if (p.name !== 'instance' || p.tab !== 'content') return null;
     return instances().find((instance) => instance.id === p.id) ?? null;
   });
+  const dropHasSkins = createMemo(() => draggingPaths().some((path) => /\.png$/i.test(path)));
+  const dropHasPacks = createMemo(() => draggingPaths().some((path) => /\.(mrpack|zip)$/i.test(path)));
   const activeNav = createMemo(() => {
     const p = parsed();
     return p.name === 'instance' ? 'library' : p.name;
@@ -219,6 +223,32 @@ const App: Component = () => {
       trackJob(job);
     } catch (err) {
       toast.error('Could not install pack', errorMessage(err));
+    }
+  }
+
+  async function importSkinsFromPaths(paths: string[]) {
+    try {
+      const b = bridge() ?? (await getBridge());
+      if (!bridge()) setBridge(b);
+      const imported: string[] = [];
+      for (const path of paths) {
+        const filename = path.replace(/\\/g, '/').split('/').pop() ?? '';
+        const name = (filename.replace(/\.png$/i, '') || 'Imported skin').trim().slice(0, 80);
+        try {
+          const rec = await b.import_skin(name || 'Imported skin', 'classic', { path });
+          imported.push(rec.name);
+        } catch (err) {
+          toast.error(`Could not import ${filename || 'skin'}`, errorMessage(err));
+        }
+      }
+      if (imported.length === 0) return;
+      await reloadSkins();
+      toast.success(
+        imported.length === 1 ? 'Skin added to your wardrobe' : `${imported.length} skins added`,
+        imported.length === 1 ? imported[0] : 'Drop more PNG files to add them to your wardrobe.',
+      );
+    } catch (err) {
+      toast.error('Could not import skin', errorMessage(err));
     }
   }
 
@@ -372,19 +402,26 @@ const App: Component = () => {
         const off = await getCurrentWebview().onDragDropEvent((event) => {
           if (disposed) return;
           const payload = event.payload;
-          if (payload.type === 'enter' || payload.type === 'over') {
+          if (payload.type === 'enter') {
+            setDraggingPaths(payload.paths);
+            setDraggingPack(true);
+          } else if (payload.type === 'over') {
             setDraggingPack(true);
           } else if (payload.type === 'leave') {
             setDraggingPack(false);
+            setDraggingPaths([]);
           } else if (payload.type === 'drop') {
             setDraggingPack(false);
-            const accepted = payload.paths.filter((path) => /\.(mrpack|zip)$/i.test(path));
-            if (accepted.length === 0) {
-              toast.warning('Unsupported file', 'Drop a .mrpack or a modpack .zip archive.');
+            setDraggingPaths([]);
+            const skins = payload.paths.filter((path) => /\.png$/i.test(path));
+            const packs = payload.paths.filter((path) => /\.(mrpack|zip)$/i.test(path));
+            if (skins.length === 0 && packs.length === 0) {
+              toast.warning('Unsupported file', 'Drop a .mrpack, a modpack .zip archive, or a skin .png.');
               return;
             }
+            if (skins.length > 0) void importSkinsFromPaths(skins);
             const target = dropTargetInstance();
-            for (const path of accepted) void installPackFromPath(path, target);
+            for (const path of packs) void installPackFromPath(path, target);
           }
         });
         if (disposed) off();
@@ -473,7 +510,7 @@ const App: Component = () => {
     get bridge() {
       return bridge() as Bridge;
     },
-    version: '0.2.1',
+    version: '0.2.3',
     refresh: () => (booted() ? 1 : 0),
     bump: () => void reload(),
     navigate: router.navigate,
@@ -483,6 +520,7 @@ const App: Component = () => {
   return (
     <AppContext.Provider value={appApi}>
     <WorkspaceContext.Provider value={workspace}>
+      <NewYearEffects />
       <div class="app-shell">
         <a class="skip-link" href="#main">
           Skip to content
@@ -550,7 +588,7 @@ const App: Component = () => {
             </button>
           </Show>
           <div class="sidebar-foot">
-            <span>v0.2.1</span>
+            <span>v0.2.3</span>
             <span>Rust + Tauri + Solid</span>
           </div>
         </aside>
@@ -632,12 +670,26 @@ const App: Component = () => {
         <Show when={draggingPack()}>
           <div class="pack-drop-overlay" role="status" aria-live="polite">
             <div class="pack-drop-card">
-              <span class="pack-drop-icon"><Icon name="package" size={30} /></span>
-              <strong>{dropTargetInstance() ? 'Drop to add this pack to the instance' : 'Drop to install a modpack'}</strong>
+              <span class="pack-drop-icon">
+                <Icon name={dropHasSkins() && !dropHasPacks() ? 'shirt' : 'package'} size={30} />
+              </span>
+              <strong>
+                {dropHasSkins() && !dropHasPacks()
+                  ? 'Drop to add to your wardrobe'
+                  : dropHasSkins() && dropHasPacks()
+                    ? 'Drop to add skins and packs'
+                    : dropTargetInstance()
+                      ? 'Drop to add this pack to the instance'
+                      : 'Drop to install a modpack'}
+              </strong>
               <span>
-                {dropTargetInstance()
-                  ? `.mrpack or CurseForge .zip — installed into ${dropTargetInstance()!.name}`
-                  : '.mrpack or CurseForge .zip — a new instance will be added to your library'}
+                {dropHasSkins() && !dropHasPacks()
+                  ? '.png skins — added to your local wardrobe'
+                  : dropHasSkins() && dropHasPacks()
+                    ? '.png skins and modpacks — each file goes where it belongs'
+                    : dropTargetInstance()
+                      ? `.mrpack or CurseForge .zip — installed into ${dropTargetInstance()!.name}`
+                      : '.mrpack or CurseForge .zip — a new instance will be added to your library'}
               </span>
             </div>
           </div>

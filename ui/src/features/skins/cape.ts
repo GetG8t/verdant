@@ -95,3 +95,29 @@ export function bytesToDataUrl(bytes: Uint8Array): string {
 export function capeDataUrl(style: string = 'verdant'): string {
   return bytesToDataUrl(rgbaToPngBytes(64, 32, capeRgba(style)));
 }
+
+/**
+ * Crops the back face of a Minecraft cape atlas so the wardrobe list shows a
+ * proper cape icon instead of the whole 64x32 texture sheet.
+ */
+export async function capeIconDataUrl(bytes: Uint8Array): Promise<string | null> {
+  if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return null;
+  const blob = new Blob([bytes as unknown as BlobPart], { type: 'image/png' });
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 50;
+    canvas.height = 80;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    if (bitmap.width >= 64 && bitmap.height >= 32) {
+      ctx.drawImage(bitmap, 12, 1, 10, 16, 0, 0, canvas.width, canvas.height);
+    } else {
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    }
+    return canvas.toDataURL('image/png');
+  } finally {
+    bitmap.close?.();
+  }
+}

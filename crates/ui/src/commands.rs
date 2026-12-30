@@ -12,7 +12,9 @@ use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use verdant_core::jobs::{JobSnapshot, JobState};
-use verdant_core::model::{ContentKind, ContentRecord, InstanceRecord, Loader, SkinRecord};
+use verdant_core::model::{
+    ContentKind, ContentRecord, InstanceRecord, Loader, SkinRecord, SkinTag,
+};
 use verdant_core::Error;
 use verdant_instances::process::{redact_secrets, LogLine};
 use verdant_instances::service::helpers::InstallOutcome;
@@ -58,6 +60,17 @@ pub async fn bootstrap(state: State<'_, crate::AppState>) -> IpcResult<Bootstrap
         .map(|v| v == "true")
         .unwrap_or(true);
     let discord_client_id = Some(crate::discord::DEFAULT_APPLICATION_ID.to_string());
+    let new_year_effects_enabled = service
+        .store
+        .setting("new_year_effects_enabled")
+        .await?
+        .map(|v| v == "true")
+        .unwrap_or(true);
+    let new_year_seen_year = service
+        .store
+        .setting("new_year_seen_year")
+        .await?
+        .and_then(|v| v.trim().parse::<i32>().ok());
     let integrations = service.integrations_config();
     Ok(Bootstrap {
         instances,
@@ -69,6 +82,8 @@ pub async fn bootstrap(state: State<'_, crate::AppState>) -> IpcResult<Bootstrap
             curseforge_base_url: integrations.curseforge_base_url.clone(),
             discord_rpc_enabled,
             discord_client_id,
+            new_year_effects_enabled,
+            new_year_seen_year,
         },
         jobs: service.jobs().list(),
         paths: PathsDto {
@@ -1250,6 +1265,21 @@ pub async fn set_skin_variant(
     variant: String,
 ) -> IpcResult<SkinRecord> {
     Ok(state.service.set_skin_variant(&id, &variant).await?)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn set_skin_tags(
+    state: State<'_, crate::AppState>,
+    id: String,
+    tags: Vec<SkinTag>,
+) -> IpcResult<SkinRecord> {
+    Ok(state.service.set_skin_tags(&id, &tags).await?)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn reorder_skins(state: State<'_, crate::AppState>, ids: Vec<String>) -> IpcResult<()> {
+    state.service.reorder_skins(&ids).await?;
+    Ok(())
 }
 
 #[tauri::command(rename_all = "snake_case")]

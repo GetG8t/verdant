@@ -63,6 +63,11 @@ export interface AccountRecord {
   created_at: number;
 }
 
+export interface SkinTag {
+  name: string;
+  color: string;
+}
+
 export interface SkinRecord {
   id: string;
   name: string;
@@ -70,6 +75,7 @@ export interface SkinRecord {
   hash: string;
   filename: string;
   created_at: number;
+  tags: SkinTag[];
 }
 
 export interface Cape {
@@ -98,6 +104,8 @@ export interface AppSettings {
   curseforge_base_url?: string | null;
   discord_rpc_enabled?: boolean;
   discord_client_id?: string | null;
+  new_year_effects_enabled?: boolean;
+  new_year_seen_year?: number | null;
 }
 
 export type CredentialSource = 'environment' | 'keyring' | 'settings' | 'bundled';

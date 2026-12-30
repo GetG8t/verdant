@@ -21,7 +21,7 @@ use verdant_core::cas::{ContentStore, Downloader};
 use verdant_core::config::Paths;
 use verdant_core::db::Db;
 use verdant_core::jobs::JobRegistry;
-use verdant_core::model::{now_millis, AccountKind, AccountRecord, Loader, SkinRecord};
+use verdant_core::model::{now_millis, AccountKind, AccountRecord, Loader, SkinRecord, SkinTag};
 use verdant_core::net::HttpClient;
 use verdant_core::{Error, Result};
 use verdant_providers::auth::{
@@ -1138,6 +1138,14 @@ impl LauncherService {
 
     pub async fn set_skin_variant(&self, id: &str, variant: &str) -> Result<SkinRecord> {
         self.skins.set_variant(id, variant).await
+    }
+
+    pub async fn set_skin_tags(&self, id: &str, tags: &[SkinTag]) -> Result<SkinRecord> {
+        self.skins.set_tags(id, tags).await
+    }
+
+    pub async fn reorder_skins(&self, ids: &[String]) -> Result<()> {
+        self.skins.reorder(ids).await
     }
 
     pub async fn read_skin(&self, id: &str) -> Result<Vec<u8>> {
