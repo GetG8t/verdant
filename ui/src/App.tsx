@@ -510,7 +510,7 @@ const App: Component = () => {
     get bridge() {
       return bridge() as Bridge;
     },
-    version: '0.2.3',
+    version: '0.2.4',
     refresh: () => (booted() ? 1 : 0),
     bump: () => void reload(),
     navigate: router.navigate,
@@ -588,7 +588,7 @@ const App: Component = () => {
             </button>
           </Show>
           <div class="sidebar-foot">
-            <span>v0.2.3</span>
+            <span>v0.2.4</span>
             <span>Rust + Tauri + Solid</span>
           </div>
         </aside>

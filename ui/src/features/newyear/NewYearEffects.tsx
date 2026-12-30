@@ -4,12 +4,12 @@ import { useApp } from '../../lib/app';
 import { useWorkspace } from '../../lib/workspace';
 import fireworksSoundUrl from '../../assets/newyear-fireworks.mp3';
 
-const SNOWFLAKES = Array.from({ length: 28 }, (_, index) => ({
-  left: (index * 37 + 11) % 100,
-  delay: -((index * 13) % 12),
-  duration: 7 + (index % 7),
+const SNOWFLAKES = Array.from({ length: 14 }, (_, index) => ({
+  left: (index * 67 + 13) % 100,
+  delay: -((index * 17) % 16),
+  duration: 11 + (index % 7),
   size: 5 + (index % 4) * 2,
-  drift: (index % 2 === 0 ? 1 : -1) * (12 + (index % 4) * 10),
+  drift: (index % 2 === 0 ? 1 : -1) * (10 + (index % 4) * 8),
 }));
 
 const FIREWORK_EVENTS = [

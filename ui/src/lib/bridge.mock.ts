@@ -1579,15 +1579,15 @@ export function createMockBridge(): Bridge {
     async check_for_update(): Promise<UpdateInfo> {
       await sleep(40);
       return {
-        current_version: '0.2.3',
-        latest_version: '0.2.3',
+        current_version: '0.2.4',
+        latest_version: '0.2.4',
         available: false,
-        title: 'Verdant 0.2.3',
+        title: 'Verdant 0.2.4',
         notes: '',
         html_url: 'https://github.com/GetG8t/verdant/releases',
         published_at: null,
-        asset_name: 'Verdant_0.2.3_x64-setup.exe',
-        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.2.3/Verdant_0.2.3_x64-setup.exe',
+        asset_name: 'Verdant_0.2.4_x64-setup.exe',
+        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.2.4/Verdant_0.2.4_x64-setup.exe',
         asset_size: 4_700_000,
       };
     },

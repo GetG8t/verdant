@@ -678,7 +678,7 @@ const SettingsPage: Component = () => {
             <span class="settings-icon"><Icon name="sparkles" size={18} /></span>
             <div>
               <h2>About Verdant</h2>
-              <p>Version 0.2.3 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
+              <p>Version 0.2.4 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
             </div>
           </div>
           <p class="about-copy">

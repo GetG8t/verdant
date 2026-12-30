@@ -107,7 +107,9 @@ type IpcResult<T> = std::result::Result<T, IpcError>;
 fn tune_webview2_background_cost() {
     const FLAGS: &str = "--disable-gpu --disable-background-networking --disable-component-update \
         --disable-sync --no-first-run --disable-domain-reliability \
-        --disable-client-side-phishing-detection --disk-cache-size=1 --media-cache-size=1";
+        --disable-client-side-phishing-detection --disk-cache-size=1 --media-cache-size=1 \
+        --renderer-process-limit=1 --process-per-site --disable-extensions \
+        --js-flags=--max-old-space-size=128";
     let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
     if existing.contains("--disable-background-networking") {
         return;
@@ -161,6 +163,10 @@ pub fn run() {
                 discord,
                 login_jobs: std::sync::Mutex::new(std::collections::HashMap::new()),
             });
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                commands::set_webview_memory_target(&window, true);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

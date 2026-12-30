@@ -4527,7 +4527,6 @@ body.is-skin-reordering {
   animation-name: newyear-snow;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
-  will-change: transform;
 }
 .newyear-celebration {
   position: absolute;
@@ -4666,10 +4665,10 @@ body.is-skin-reordering {
   50% { opacity: 1; }
 }
 @keyframes newyear-snow {
-  from { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  from { transform: translate3d(0, -10vh, 0); opacity: 0; }
   8% { opacity: 0.9; }
   92% { opacity: 0.9; }
-  to { transform: translate3d(var(--drift), 112vh, 0) rotate(320deg); opacity: 0; }
+  to { transform: translate3d(var(--drift), 112vh, 0); opacity: 0; }
 }
 @keyframes newyear-burst {
   0% { opacity: 0; transform: rotate(var(--angle)) translateY(0) scale(0.35); }

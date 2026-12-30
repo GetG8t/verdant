@@ -37,7 +37,11 @@ fn internal(err: impl std::fmt::Display) -> IpcError {
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn bootstrap(state: State<'_, crate::AppState>) -> IpcResult<Bootstrap> {
+pub async fn bootstrap(app: App, state: State<'_, crate::AppState>) -> IpcResult<Bootstrap> {
+    #[cfg(windows)]
+    if let Some(window) = app.get_webview_window("main") {
+        set_webview_memory_target(&window, true);
+    }
     let service = state.service.clone();
     let instances = service.store.list_instances().await?;
     let accounts = service.store.list_accounts().await?;
@@ -1122,7 +1126,7 @@ pub async fn delete_screenshot(
 }
 
 #[cfg(windows)]
-fn set_webview_memory_target(window: &tauri::WebviewWindow, low: bool) {
+pub(crate) fn set_webview_memory_target(window: &tauri::WebviewWindow, low: bool) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
