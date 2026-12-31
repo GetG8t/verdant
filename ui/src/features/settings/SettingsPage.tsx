@@ -1,12 +1,13 @@
-import { Show, createEffect, createSignal, onMount, type Component } from 'solid-js';
+import { For, Show, createEffect, createSignal, onMount, type Component } from 'solid-js';
 import Icon from '../../components/Icon';
-import { Badge, Button, Field, Segmented, TextInput, Toggle } from '../../components/ui';
+import { Badge, Button, Checkbox, Field, Segmented, TextArea, TextInput, Toggle } from '../../components/ui';
 import { useApp } from '../../lib/app';
 import { errorMessage } from '../../lib/bridge';
 import { toast } from '../../lib/toast';
 import { useWorkspace } from '../../lib/workspace';
 import { checkForUpdates, installAvailableUpdate, updateChecking, updateError, updateInfo, updateInstalling } from '../../lib/updates';
-import type { CredentialSource, IntegrationTestResult, Theme } from '../../lib/types';
+import type { CustomTheme, IntegrationTestResult, LatestLogInfo, Theme } from '../../lib/types';
+import { LOCALE_OPTIONS, detectSystemLocale, useI18n } from '../../lib/i18n';
 
 /**
  * Error text for the credential fields. The backend prefixes validation errors
@@ -19,17 +20,31 @@ function friendlyError(err: unknown): string {
     .replace(/\s*\(invalid_input\)\s*$/i, '');
 }
 
-const SOURCE_LABEL: Record<CredentialSource, string> = {
-  environment: 'environment',
-  keyring: 'keyring',
-  settings: 'settings',
-  bundled: 'built in',
-};
 
 const SettingsPage: Component = () => {
   const app = useApp();
   const ws = useWorkspace();
+  const { t } = useI18n();
   const [busyKey, setBusyKey] = createSignal<string | null>(null);
+
+  const BUILTIN_THEME_CARDS: { id: Theme; nameKey: string; colors: [string, string, string] }[] = [
+    { id: 'forest', nameKey: 'theme.forest', colors: ['#0f1712', '#18231c', '#45d483'] },
+    { id: 'ocean', nameKey: 'theme.ocean', colors: ['#0d1520', '#162234', '#4ea7f5'] },
+    { id: 'ember', nameKey: 'theme.ember', colors: ['#1a120d', '#281b13', '#ff9b52'] },
+    { id: 'orchid', nameKey: 'theme.orchid', colors: ['#17111f', '#23192f', '#c987ff'] },
+  ];
+
+  const [customThemes, setCustomThemes] = createSignal<CustomTheme[]>([]);
+  const [themeBusy, setThemeBusy] = createSignal<string | null>(null);
+  const [languageBusy, setLanguageBusy] = createSignal(false);
+
+  const [bugDescription, setBugDescription] = createSignal('');
+  const [attachLog, setAttachLog] = createSignal(true);
+  const [includeSystem, setIncludeSystem] = createSignal(true);
+  const [latestLog, setLatestLog] = createSignal<LatestLogInfo | null>(null);
+  const [bugBusy, setBugBusy] = createSignal(false);
+  const [bugError, setBugError] = createSignal<string | null>(null);
+  const [bugStatus, setBugStatus] = createSignal<string | null>(null);
 
   // ── CurseForge key (OS keyring) ─────────────────────────────
   const [cfKey, setCfKey] = createSignal('');
@@ -71,7 +86,95 @@ const SettingsPage: Component = () => {
 
   onMount(() => {
     if (!updateInfo() && !updateChecking()) void checkForUpdates(app.bridge);
+    void refreshThemes();
+    void app.bridge.latest_log_info().then(setLatestLog).catch(() => undefined);
   });
+
+  async function refreshThemes() {
+    try {
+      setCustomThemes(await app.bridge.list_custom_themes());
+    } catch {
+      /* custom themes are optional */
+    }
+  }
+
+  async function changeLanguage(value: string) {
+    setLanguageBusy(true);
+    try {
+      await app.bridge.set_setting('language', value);
+      await ws.reload();
+      toast.success(t('settings.language.title'), t('settings.language.label'));
+    } catch (err) {
+      toast.error(t('settings.language.title'), friendlyError(err));
+    } finally {
+      setLanguageBusy(false);
+    }
+  }
+
+  async function installTheme() {
+    setThemeBusy('install');
+    try {
+      const theme = await app.bridge.pick_and_import_theme_zip();
+      if (!theme) return;
+      await refreshThemes();
+      await app.bridge.set_setting('theme', `custom:${theme.id}`);
+      await ws.reload();
+      toast.success(t('settings.themeLibrary.imported'), theme.name);
+    } catch (err) {
+      toast.error(t('settings.themeLibrary.error'), friendlyError(err));
+    } finally {
+      setThemeBusy(null);
+    }
+  }
+
+  async function removeTheme(theme: CustomTheme) {
+    setThemeBusy(theme.id);
+    try {
+      await app.bridge.delete_custom_theme(theme.id);
+      await refreshThemes();
+      await ws.reload();
+      toast.success(t('settings.themeLibrary.deleted'), theme.name);
+    } catch (err) {
+      toast.error(t('settings.themeLibrary.error'), friendlyError(err));
+    } finally {
+      setThemeBusy(null);
+    }
+  }
+
+  async function submitBugReport() {
+    const description = bugDescription().trim();
+    if (!description) {
+      setBugError(t('settings.bug.needDescription'));
+      return;
+    }
+    setBugBusy(true);
+    setBugError(null);
+    setBugStatus(null);
+    try {
+      const result = await app.bridge.report_bug({
+        description,
+        attach_log: attachLog(),
+        include_system: includeSystem(),
+        language: ws.settings().language ?? undefined,
+        app_version: app.version,
+      });
+      const status = result.channel === 'mailto' ? t('settings.bug.mailto') : (result.message || t('settings.bug.sent'));
+      setBugStatus(status);
+      setBugDescription('');
+      toast.success(status);
+    } catch (err) {
+      setBugError(friendlyError(err));
+      toast.error(t('settings.bug.error'), friendlyError(err));
+    } finally {
+      setBugBusy(false);
+    }
+  }
+
+  function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
 
   async function changeTheme(theme: Theme) {
     setBusyKey('theme');
@@ -92,18 +195,6 @@ const SettingsPage: Component = () => {
       await ws.reload();
     } catch (err) {
       toast.error('Could not save motion preference', friendlyError(err));
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function toggleNewYearEffects(next: boolean) {
-    setBusyKey('new_year_effects_enabled');
-    try {
-      await app.bridge.set_setting('new_year_effects_enabled', next);
-      await ws.reload();
-    } catch (err) {
-      toast.error('Could not save New Year preference', friendlyError(err));
     } finally {
       setBusyKey(null);
     }
@@ -251,67 +342,166 @@ const SettingsPage: Component = () => {
     }
   }
 
+  const SETTINGS_GROUPS = [
+    { id: 'settings-interface', key: 'settings.group.interface', icon: 'sun' as const },
+    { id: 'settings-connections', key: 'settings.group.connections', icon: 'gamepad' as const },
+    { id: 'settings-support', key: 'settings.group.support', icon: 'bug' as const },
+    { id: 'settings-system', key: 'settings.group.system', icon: 'terminal' as const },
+  ];
+
+  function scrollToGroup(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: ws.settings().reduced_motion ? 'auto' : 'smooth', block: 'start' });
+  }
+
   return (
     <div class="page settings-page">
-      <div class="settings-grid">
-        <section class="panel settings-card" aria-label="Appearance">
+      <nav class="settings-toc" aria-label={t('settings.groups')}>
+        <For each={SETTINGS_GROUPS}>
+          {(group) => (
+            <button type="button" class="settings-toc-btn" onClick={() => scrollToGroup(group.id)}>
+              <Icon name={group.icon} size={14} /> {t(group.key)}
+            </button>
+          )}
+        </For>
+      </nav>
+      <div class="settings-sections">
+      <section class="settings-group" id="settings-interface">
+        <h2 class="settings-group-title"><Icon name="sun" size={14} /> {t('settings.group.interface')}</h2>
+        <div class="settings-group-body">
+        <section class="panel settings-card" aria-label={t('settings.language.title')}>
           <div class="settings-card-head">
-            <span class="settings-icon"><Icon name="sun" size={18} /></span>
+            <span class="settings-icon"><Icon name="globe" size={18} /></span>
             <div>
-              <h2>Appearance</h2>
-              <p>Theme and motion preferences apply instantly and are stored in the launcher database plus a local cache to avoid flashes on startup.</p>
+              <h2>{t('settings.language.title')}</h2>
+              <p>{t('settings.language.desc')}</p>
             </div>
           </div>
           <div class="setting-row">
             <div class="setting-text">
-              <strong>Theme</strong>
-              <span>Follow your system, or pin a theme. The accent green stays the same in both.</span>
+              <strong>{t('settings.language.label')}</strong>
+              <span>{t('settings.language.detect', { language: LOCALE_OPTIONS.find((o) => o.value === detectSystemLocale())?.label ?? detectSystemLocale() })}</span>
             </div>
-            <Segmented
-              ariaLabel="Theme"
-              value={ws.settings().theme}
-              onChange={(v) => void changeTheme(v as Theme)}
-              options={[
-                { value: 'dark', label: 'Dark', icon: 'moon' },
-                { value: 'light', label: 'Light', icon: 'sun' },
-                { value: 'system', label: 'System', icon: 'monitor' },
-              ]}
-            />
+            <select
+              class="input language-select"
+              aria-label={t('settings.language.label')}
+              disabled={languageBusy()}
+              value={ws.settings().language || 'system'}
+              onChange={(e) => void changeLanguage(e.currentTarget.value)}
+            >
+              <For each={LOCALE_OPTIONS}>
+                {(option) => (
+                  <option value={option.value}>
+                    {option.flag} {option.value === 'system' ? t('settings.language.system') : t(`settings.language.${option.value}`)}
+                  </option>
+                )}
+              </For>
+            </select>
           </div>
-          <div class="setting-row">
-            <div class="setting-text">
-              <strong>Reduce motion</strong>
-              <span>Disable hover lifts, skeleton shimmer and smooth scrolling. The 3D preview also stops auto-rotating.</span>
-            </div>
-            <Toggle checked={ws.settings().reduced_motion} onChange={(v) => void toggleReducedMotion(v)} label="Reduce motion" />
-          </div>
-          <Show when={busyKey()}>
-            <p class="panel-foot"><span class="spinner" style={{ width: '12px', height: '12px' }} /> Saving…</p>
-          </Show>
         </section>
 
-        <section class="panel settings-card" aria-label="New Year effects">
+        <section class="panel settings-card" aria-label={t('settings.themeLibrary.title')}>
           <div class="settings-card-head">
             <span class="settings-icon"><Icon name="sparkles" size={18} /></span>
             <div>
-              <h2>New Year effects</h2>
-              <p>Snow, garlands and trees decorate Verdant on December 31 and January 1, with a one-time fireworks greeting when the new year begins.</p>
+              <h2>{t('settings.themeLibrary.title')}</h2>
+              <p>{t('settings.themeLibrary.desc')}</p>
             </div>
           </div>
           <div class="setting-row">
             <div class="setting-text">
-              <strong>Show New Year effects</strong>
-              <span>Turn this off to hide all seasonal decorations and the New Year greeting. The greeting is shown once per year and remembered across restarts.</span>
+              <strong>{t('settings.theme')}</strong>
+              <span>{t('settings.theme.desc')}</span>
             </div>
-            <Toggle
-              checked={ws.settings().new_year_effects_enabled !== false}
-              disabled={busyKey() === 'new_year_effects_enabled'}
-              onChange={(v) => void toggleNewYearEffects(v)}
-              label="Show New Year effects"
+            <Segmented
+              ariaLabel={t('settings.theme')}
+              value={ws.settings().theme}
+              onChange={(v) => void changeTheme(v as Theme)}
+              options={[
+                { value: 'dark', label: t('theme.dark'), icon: 'moon' },
+                { value: 'light', label: t('theme.light'), icon: 'sun' },
+                { value: 'system', label: t('theme.system'), icon: 'monitor' },
+              ]}
             />
           </div>
+          <div class="theme-grid">
+            <For each={BUILTIN_THEME_CARDS}>
+              {(card) => (
+                <button
+                  type="button"
+                  class={`theme-card ${ws.settings().theme === card.id ? 'is-active' : ''}`}
+                  disabled={busyKey() === 'theme'}
+                  onClick={() => void changeTheme(card.id)}
+                >
+                  <span class="theme-swatches" aria-hidden="true">
+                    <i style={{ background: card.colors[0] }} />
+                    <i style={{ background: card.colors[1] }} />
+                    <i style={{ background: card.colors[2] }} />
+                  </span>
+                  <span class="theme-card-body">
+                    <strong>{t(card.nameKey)}</strong>
+                    <small>{ws.settings().theme === card.id ? t('common.active') : t('common.apply')}</small>
+                  </span>
+                </button>
+              )}
+            </For>
+            <For each={customThemes()}>
+              {(theme) => (
+                <div class={`theme-card is-custom ${ws.settings().theme === `custom:${theme.id}` ? 'is-active' : ''}`}>
+                  <button
+                    type="button"
+                    class="theme-card-main"
+                    disabled={busyKey() === 'theme'}
+                    onClick={() => void changeTheme(`custom:${theme.id}`)}
+                  >
+                    <span class="theme-swatches" aria-hidden="true">
+                      <i style={{ background: theme.colors['--bg'] || '#121314' }} />
+                      <i style={{ background: theme.colors['--surface'] || '#1b1e21' }} />
+                      <i style={{ background: theme.colors['--accent'] || '#1bd96a' }} />
+                    </span>
+                    <span class="theme-card-body">
+                      <strong>{theme.name}</strong>
+                      <small>{theme.author || t('settings.themeLibrary.custom')} · {ws.settings().theme === `custom:${theme.id}` ? t('common.active') : t('common.apply')}</small>
+                    </span>
+                  </button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon="trash"
+                    loading={themeBusy() === theme.id}
+                    aria-label={`${t('common.remove')} ${theme.name}`}
+                    onClick={() => void removeTheme(theme)}
+                  />
+                </div>
+              )}
+            </For>
+          </div>
+          <Show when={customThemes().length === 0}>
+            <p class="panel-foot">{t('settings.themeLibrary.empty')}</p>
+          </Show>
+          <div class="credential-actions">
+            <Button icon="upload" loading={themeBusy() === 'install'} onClick={() => void installTheme()}>
+              {t('common.installTheme')}
+            </Button>
+          </div>
+          <p class="panel-foot">{t('settings.themeLibrary.installHint')}</p>
+          <div class="setting-row">
+            <div class="setting-text">
+              <strong>{t('settings.reduceMotion')}</strong>
+              <span>{t('settings.reduceMotion.desc')}</span>
+            </div>
+            <Toggle checked={ws.settings().reduced_motion} onChange={(v) => void toggleReducedMotion(v)} label={t('settings.reduceMotion')} />
+          </div>
+          <Show when={busyKey()}>
+            <p class="panel-foot"><span class="spinner" style={{ width: '12px', height: '12px' }} /> {t('settings.saving')}</p>
+          </Show>
         </section>
 
+        </div>
+      </section>
+
+      <section class="settings-group" id="settings-connections">
+        <h2 class="settings-group-title"><Icon name="gamepad" size={14} /> {t('settings.group.connections')}</h2>
+        <div class="settings-group-body">
         <section class="panel settings-card" aria-label="Discord Rich Presence">
           <div class="settings-card-head">
             <span class="settings-icon"><Icon name="gamepad" size={18} /></span>
@@ -413,8 +603,8 @@ const SettingsPage: Component = () => {
                 icon={ws.config().curseforge_configured ? 'check' : 'warn'}
               >
                 {ws.config().curseforge_configured
-                  ? `Configured · ${cfSource() ? SOURCE_LABEL[cfSource() as CredentialSource] : 'saved'}`
-                  : 'Key missing'}
+                  ? `${t('settings.configured')} · ${cfSource() ? t('settings.source.' + cfSource()) : t('settings.saved')}`
+                  : t('settings.keyMissing')}
               </Badge>
             </div>
             <Show when={cfSource() === 'environment'}>
@@ -508,8 +698,8 @@ const SettingsPage: Component = () => {
                 icon={ws.config().microsoft_client_configured ? 'check' : 'warn'}
               >
                 {ws.config().microsoft_client_configured
-                  ? `Configured · ${msSource() ? SOURCE_LABEL[msSource() as CredentialSource] : 'saved'}`
-                  : 'Client id missing'}
+                  ? `${t('settings.configured')} · ${msSource() ? t('settings.source.' + msSource()) : t('settings.saved')}`
+                  : t('settings.clientIdMissing')}
               </Badge>
             </div>
             <Show when={msSource() === 'environment'}>
@@ -625,6 +815,12 @@ const SettingsPage: Component = () => {
           </div>
         </section>
 
+        </div>
+      </section>
+
+      <section class="settings-group" id="settings-system">
+        <h2 class="settings-group-title"><Icon name="terminal" size={14} /> {t('settings.group.system')}</h2>
+        <div class="settings-group-body">
         <section class="panel settings-card" aria-label="Data directory">
           <div class="settings-card-head">
             <span class="settings-icon"><Icon name="folder" size={18} /></span>
@@ -673,12 +869,68 @@ const SettingsPage: Component = () => {
           </div>
         </section>
 
+        </div>
+      </section>
+
+      <section class="settings-group" id="settings-support">
+        <h2 class="settings-group-title"><Icon name="bug" size={14} /> {t('settings.group.support')}</h2>
+        <div class="settings-group-body">
+        <section class="panel settings-card" aria-label={t('settings.bug.title')}>
+          <div class="settings-card-head">
+            <span class="settings-icon"><Icon name="bug" size={18} /></span>
+            <div>
+              <h2>{t('settings.bug.title')}</h2>
+              <p>{t('settings.bug.desc')}</p>
+            </div>
+          </div>
+          <div class="bug-form">
+            <Field label={t('settings.bug.descriptionLabel')} forId="settings-bug-description">
+              <TextArea
+                id="settings-bug-description"
+                rows={5}
+                placeholder={t('settings.bug.placeholder')}
+                value={bugDescription()}
+                onInput={(e) => setBugDescription(e.currentTarget.value)}
+                aria-label={t('settings.bug.descriptionLabel')}
+              />
+            </Field>
+            <div class="setting-row">
+              <div class="setting-text">
+                <strong>{t('settings.bug.attachLog')}</strong>
+                <span>
+                  {t('settings.bug.attachLogDesc')}{' '}
+                  {latestLog() ? t('settings.bug.latestLog', { name: latestLog()!.name, size: formatBytes(latestLog()!.bytes) }) : t('settings.bug.noLog')}
+                </span>
+              </div>
+              <Checkbox checked={attachLog()} onChange={setAttachLog} label={t('settings.bug.attachLog')} />
+            </div>
+            <div class="setting-row">
+              <div class="setting-text">
+                <strong>{t('settings.bug.includeSystem')}</strong>
+                <span>OS, app version, WebView and launcher data directory.</span>
+              </div>
+              <Checkbox checked={includeSystem()} onChange={setIncludeSystem} label={t('settings.bug.includeSystem')} />
+            </div>
+            <Show when={bugError()}>
+              <p class="form-error" role="alert">{bugError()}</p>
+            </Show>
+            <Show when={bugStatus()}>
+              <p class="integration-result is-ok" role="status"><Icon name="check" size={14} /> {bugStatus()}</p>
+            </Show>
+            <div class="credential-actions">
+              <Button variant="primary" icon="bug" loading={bugBusy()} disabled={!bugDescription().trim()} onClick={() => void submitBugReport()}>
+                {bugBusy() ? t('settings.bug.sending') : t('settings.bug.submit')}
+              </Button>
+            </div>
+          </div>
+        </section>
+
         <section class="panel settings-card" aria-label="About">
           <div class="settings-card-head">
             <span class="settings-icon"><Icon name="sparkles" size={18} /></span>
             <div>
               <h2>About Verdant</h2>
-              <p>Version 0.2.4 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
+              <p>Version 0.3.0 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
             </div>
           </div>
           <p class="about-copy">
@@ -689,6 +941,8 @@ const SettingsPage: Component = () => {
             <Button variant="ghost" icon="terminal" onClick={() => void copy('cargo test --workspace --all-targets')}>Copy test command</Button>
           </div>
         </section>
+        </div>
+      </section>
       </div>
     </div>
   );

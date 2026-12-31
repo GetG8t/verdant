@@ -10,6 +10,8 @@ import { useWorkspace } from '../../lib/workspace';
 import { capeDataUrl, capeIconDataUrl } from './cape';
 import type { OverlayVisibility, SkinRenderer } from './renderer';
 import type { Cape, SkinRecord, SkinTag, SkinVariant } from '../../lib/types';
+import ImportLauncherModal from '../imports/ImportLauncherModal';
+import { useI18n } from '../../lib/i18n';
 
 const MAX_CLIENT_BYTES = 1024 * 1024;
 const SKIN_TAG_COLORS = [
@@ -31,6 +33,8 @@ function base64ToBytes(b64: string): Uint8Array {
 const SkinsPage: Component = () => {
   const app = useApp();
   const ws = useWorkspace();
+  const { t } = useI18n();
+  const [importOpen, setImportOpen] = createSignal(false);
 
   let fileInputRef: HTMLInputElement | undefined;
   let glCanvasRef: HTMLCanvasElement | undefined;
@@ -666,6 +670,9 @@ const SkinsPage: Component = () => {
               <Button variant="primary" icon="plus" loading={busy()} onClick={() => void pickLocalFile()}>
                 Add skin
               </Button>
+              <Button icon="download" onClick={() => setImportOpen(true)} title={t('import.fromLauncher')}>
+                {t('skins.importToolbar')}
+              </Button>
               <IconButton icon="folder" label="Import skin from a file path" onClick={() => void importFromPath()} />
             </div>
           </div>
@@ -983,6 +990,7 @@ const SkinsPage: Component = () => {
           <Banner tone="error" icon="error">{tagError()}</Banner>
         </Show>
       </Modal>
+      <ImportLauncherModal open={importOpen()} kind="skins" onClose={() => setImportOpen(false)} />
     </div>
   );
 };

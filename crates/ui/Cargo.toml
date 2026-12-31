@@ -16,6 +16,7 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+zip.workspace = true
 verdant-core = { path = "../core" }
 verdant-providers = { path = "../providers" }
 verdant-instances = { path = "../instances" }

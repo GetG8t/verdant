@@ -1,0 +1,27 @@
+{
+  "id": "meadow",
+  "name": "Meadow",
+  "author": "Verdant",
+  "description": "Soft daylight greens for long building sessions.",
+  "base": "dark",
+  "colors": {
+    "accent": "#8fd16a",
+    "accent-strong": "#a9e086",
+    "accent-ink": "#10210a",
+    "accent-soft": "rgba(143, 209, 106, 0.12)",
+    "accent-soft-strong": "rgba(143, 209, 106, 0.2)",
+    "accent-ring": "rgba(143, 209, 106, 0.55)",
+    "bg": "#11170f",
+    "bg-raised": "#161e14",
+    "surface": "#1c2619",
+    "surface-2": "#23301f",
+    "surface-3": "#2b3a26",
+    "surface-hover": "#273522",
+    "border": "#33452d",
+    "border-strong": "#435a3a",
+    "text": "#edf3e8",
+    "text-2": "#bfcbb6",
+    "text-3": "#8c9984",
+    "text-inverse": "#0c1309"
+  }
+}

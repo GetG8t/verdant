@@ -7,8 +7,9 @@ import { dismissToast, toast, toasts } from './lib/toast';
 import { WorkspaceContext, type Workspace } from './lib/workspace';
 import { isJobActive } from './lib/format';
 import { checkForUpdates, updateInfo } from './lib/updates';
-import NewYearEffects from './features/newyear/NewYearEffects';
-import type { AccountRecord, AppSettings, Bootstrap, InstanceRecord, IntegrationsConfig, JobSnapshot, ManualDownloadItem, PackResult, SkinRecord } from './lib/types';
+import type { AccountRecord, AppSettings, Bootstrap, CustomTheme, InstanceRecord, IntegrationsConfig, JobSnapshot, ManualDownloadItem, PackResult, SkinRecord } from './lib/types';
+import { createTranslator } from './lib/i18n';
+import { createDomTranslator } from './lib/autoTranslate';
 import './styles.css';
 
 const LibraryPage = lazy(() => import('./features/library/LibraryPage'));
@@ -19,7 +20,7 @@ const SkinsPage = lazy(() => import('./features/skins/SkinsPage'));
 const AccountsPage = lazy(() => import('./features/accounts/AccountsPage'));
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'));
 
-const DEFAULT_SETTINGS: AppSettings = { theme: 'dark', reduced_motion: false, curseforge_base_url: null, discord_rpc_enabled: true, discord_client_id: '1587560655253274698', new_year_effects_enabled: true, new_year_seen_year: null };
+const DEFAULT_SETTINGS: AppSettings = { theme: 'dark', language: null, reduced_motion: false, curseforge_base_url: null, discord_rpc_enabled: true, discord_client_id: '1587560655253274698', new_year_effects_enabled: true, new_year_seen_year: null };
 const DEFAULT_CONFIG: IntegrationsConfig = {
   curseforge_configured: false,
   curseforge_source: null,
@@ -38,17 +39,38 @@ const NAV_ITEMS: { id: string; label: string; icon: IconName; to: string }[] = [
   { id: 'settings', label: 'Settings', icon: 'settings', to: '/settings' },
 ];
 
-function resolveTheme(theme: AppSettings['theme']): 'dark' | 'light' {
+const BUILT_IN_LIGHT = new Set(['light']);
+const CUSTOM_THEME_VARS = [
+  '--accent', '--accent-strong', '--accent-ink', '--accent-soft', '--accent-soft-strong', '--accent-ring',
+  '--bg', '--bg-raised', '--surface', '--surface-2', '--surface-3', '--surface-hover', '--border', '--border-strong',
+  '--text', '--text-2', '--text-3', '--text-inverse', '--blue', '--purple', '--amber', '--red', '--green',
+];
+
+function resolveTheme(theme: AppSettings['theme'], customThemes: CustomTheme[] = []): 'dark' | 'light' {
   if (theme === 'system') {
     return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
-  return theme;
+  if (theme.startsWith('custom:')) {
+    const id = theme.slice('custom:'.length);
+    const found = customThemes.find((t) => t.id === id);
+    return found?.base === 'light' ? 'light' : 'dark';
+  }
+  return BUILT_IN_LIGHT.has(theme) ? 'light' : 'dark';
 }
 
-function applyTheme(settings: AppSettings) {
+function applyTheme(settings: AppSettings, customThemes: CustomTheme[] = []) {
   if (typeof document === 'undefined') return;
-  const effective = resolveTheme(settings.theme);
-  document.documentElement.dataset.theme = effective;
+  const effective = resolveTheme(settings.theme, customThemes);
+  const isCustom = settings.theme.startsWith('custom:');
+  const root = document.documentElement;
+  root.dataset.theme = isCustom ? settings.theme : settings.theme === 'system' ? effective : settings.theme;
+  root.dataset.base = effective;
+  const custom = isCustom ? customThemes.find((t) => 'custom:' + t.id === settings.theme) : undefined;
+  for (const name of CUSTOM_THEME_VARS) {
+    const value = custom?.colors?.[name];
+    if (value) root.style.setProperty(name, value);
+    else root.style.removeProperty(name);
+  }
   if (settings.reduced_motion) document.documentElement.dataset.reducedMotion = 'true';
   else delete document.documentElement.dataset.reducedMotion;
   try {
@@ -80,6 +102,11 @@ const App: Component = () => {
   const [skins, setSkins] = createSignal<SkinRecord[]>([]);
   const [jobs, setJobs] = createSignal<JobSnapshot[]>([]);
   const [settings, setSettings] = createSignal<AppSettings>(DEFAULT_SETTINGS);
+  const [customThemes, setCustomThemes] = createSignal<CustomTheme[]>([]);
+  const tr = createTranslator(settings);
+  const t = tr.t;
+  const domTranslator = createDomTranslator();
+  onCleanup(() => domTranslator.dispose());
   const [paths, setPaths] = createSignal<{ data_dir: string }>({ data_dir: '' });
   const [config, setConfig] = createSignal(DEFAULT_CONFIG);
   const [paletteOpen, setPaletteOpen] = createSignal(false);
@@ -163,19 +190,19 @@ const App: Component = () => {
     const p = parsed();
     switch (p.name) {
       case 'browse':
-        return { title: 'Discover content', sub: 'Mods, modpacks, resource packs and shaders for your instances' };
+        return { title: t('page.browse.title'), sub: t('page.browse.sub') };
       case 'screenshots':
-        return { title: 'Screenshots', sub: 'Captures from every instance, newest first' };
+        return { title: t('page.screenshots.title'), sub: t('page.screenshots.sub') };
       case 'skins':
-        return { title: 'Wardrobe', sub: 'Preview skins in 3D and apply them to your account' };
+        return { title: t('page.skins.title'), sub: t('page.skins.sub') };
       case 'accounts':
-        return { title: 'Accounts', sub: 'Microsoft accounts and clearly marked offline profiles' };
+        return { title: t('page.accounts.title'), sub: t('page.accounts.sub') };
       case 'settings':
-        return { title: 'Settings', sub: 'Appearance, integrations and launcher information' };
+        return { title: t('page.settings.title'), sub: t('page.settings.sub') };
       case 'instance':
-        return { title: 'Instance', sub: 'Content, logs, crash reports and launch settings' };
+        return { title: t('page.instance.title'), sub: t('page.instance.sub') };
       default:
-        return { title: 'Library', sub: 'Your instances, ready when you are' };
+        return { title: t('page.library.title'), sub: t('page.library.sub') };
     }
   });
 
@@ -197,6 +224,7 @@ const App: Component = () => {
       setSettings({ ...DEFAULT_SETTINGS, ...boot.settings });
       setPaths(boot.paths);
       setConfig({ ...DEFAULT_CONFIG, ...boot.config });
+      void b.list_custom_themes().then(setCustomThemes).catch(() => undefined);
     } catch (err) {
       setBootError(errorMessage(err));
     }
@@ -344,6 +372,7 @@ const App: Component = () => {
         setSettings({ ...DEFAULT_SETTINGS, ...boot.settings });
         setPaths(boot.paths);
         setConfig({ ...DEFAULT_CONFIG, ...boot.config });
+        void b.list_custom_themes().then(setCustomThemes).catch(() => undefined);
         setBooted(true);
 
         cleanups.push(
@@ -383,7 +412,7 @@ const App: Component = () => {
 
         // Keep `system` theme in sync when the OS preference changes.
         const media = window.matchMedia?.('(prefers-color-scheme: light)');
-        const onMedia = () => applyTheme(settings());
+        const onMedia = () => applyTheme(settings(), customThemes());
         media?.addEventListener?.('change', onMedia);
         cleanups.push(() => media?.removeEventListener?.('change', onMedia));
       } catch (err) {
@@ -437,7 +466,9 @@ const App: Component = () => {
   });
 
   createEffect(() => {
-    applyTheme(settings());
+    applyTheme(settings(), customThemes());
+    if (typeof document !== 'undefined') document.documentElement.lang = tr.locale();
+    domTranslator.apply(tr.locale());
   });
 
   let autoUpdateChecked = false;
@@ -458,7 +489,7 @@ const App: Component = () => {
   async function quickToggleTheme() {
     const b = bridge();
     if (!b) return;
-    const next: AppSettings['theme'] = resolveTheme(settings().theme) === 'dark' ? 'light' : 'dark';
+    const next: AppSettings['theme'] = resolveTheme(settings().theme, customThemes()) === 'dark' ? 'light' : 'dark';
     setSettings((s) => ({ ...s, theme: next }));
     try {
       await b.set_setting('theme', next);
@@ -490,9 +521,9 @@ const App: Component = () => {
   const paletteActions = createMemo(() => {
     const q = paletteQuery().trim().toLowerCase();
     const actions: { label: string; hint?: string; icon: IconName; run: () => void }[] = [
-      ...NAV_ITEMS.map((n) => ({ label: `Go to ${n.label}`, icon: n.icon, hint: n.to, run: () => router.navigate(n.to) })),
+      ...NAV_ITEMS.map((n) => ({ label: `${t('shell.goTo')} ${t('nav.' + n.id)}`, icon: n.icon, hint: n.to, run: () => router.navigate(n.to) })),
       { label: 'New instance', icon: 'plus' as IconName, hint: 'Library', run: () => { router.navigate('/'); queueMicrotask(() => window.dispatchEvent(new CustomEvent('verdant:new-instance'))); } },
-      { label: `Switch to ${resolveTheme(settings().theme) === 'dark' ? 'light' : 'dark'} theme`, icon: 'sun' as IconName, run: () => void quickToggleTheme() },
+      { label: `${t('settings.theme')}: ${resolveTheme(settings().theme, customThemes()) === 'dark' ? 'light' : 'dark'}`, icon: 'sun' as IconName, run: () => void quickToggleTheme() },
       { label: 'Reload workspace', icon: 'refresh' as IconName, run: () => void reload() },
       ...instances().map((inst) => ({ label: `Open ${inst.name}`, icon: 'cube' as IconName, hint: `${inst.mc_version} · ${inst.loader}`, run: () => router.navigate(`/instance/${inst.id}`) })),
     ];
@@ -510,7 +541,7 @@ const App: Component = () => {
     get bridge() {
       return bridge() as Bridge;
     },
-    version: '0.2.4',
+    version: '0.3.0',
     refresh: () => (booted() ? 1 : 0),
     bump: () => void reload(),
     navigate: router.navigate,
@@ -520,19 +551,18 @@ const App: Component = () => {
   return (
     <AppContext.Provider value={appApi}>
     <WorkspaceContext.Provider value={workspace}>
-      <NewYearEffects />
       <div class="app-shell">
         <a class="skip-link" href="#main">
-          Skip to content
+          {t('shell.skip')}
         </a>
         <aside class="sidebar" aria-label="Primary navigation">
-          <button type="button" class="brand" onClick={() => router.navigate('/')} aria-label="Verdant home">
+          <button type="button" class="brand" data-no-translate="true" onClick={() => router.navigate('/')} aria-label="Verdant home">
             <span class="brand-mark" aria-hidden="true">
               <Icon name="sparkles" size={19} />
             </span>
             <span class="brand-text">
               <strong>Verdant</strong>
-              <small>Minecraft launcher</small>
+              <small>{t('shell.tagline')}</small>
             </span>
           </button>
 
@@ -547,7 +577,7 @@ const App: Component = () => {
                   onClick={() => router.navigate(item.to)}
                 >
                   <Icon name={item.icon} size={18} />
-                  <span>{item.label}</span>
+                  <span>{t('nav.' + item.id)}</span>
                   <Show when={item.id === 'library' && instances().length > 0}>
                     <span class="nav-count">{instances().length}</span>
                   </Show>
@@ -563,18 +593,18 @@ const App: Component = () => {
 
           <button type="button" class="palette-trigger" onClick={() => setPaletteOpen(true)}>
             <Icon name="search" size={15} />
-            <span>Jump to…</span>
+            <span>{t('shell.jump')}</span>
             <kbd>Ctrl K</kbd>
           </button>
 
-          <button type="button" class="sidebar-account" onClick={() => router.navigate('/accounts')} aria-label="Manage accounts">
-            <Show when={activeAccount()} fallback={<><span class="account-ghost"><Icon name="user" size={16} /></span><span class="sidebar-account-text"><strong>No account</strong><small>Add one to play</small></span></>}>
+          <button type="button" class="sidebar-account" onClick={() => router.navigate('/accounts')} aria-label={t('shell.manageAccounts')}>
+            <Show when={activeAccount()} fallback={<><span class="account-ghost"><Icon name="user" size={16} /></span><span class="sidebar-account-text"><strong>{t('shell.noAccount')}</strong><small>{t('shell.addAccount')}</small></span></>}>
               {(acct) => (
                 <>
                   <Avatar name={acct().username} size={34} tone={acct().kind === 'offline' ? 'avatar-amber' : 'avatar-green'} />
                   <span class="sidebar-account-text">
                     <strong>{acct().username}</strong>
-                    <small>{acct().kind === 'microsoft' ? 'Microsoft account' : 'Offline profile'}</small>
+                    <small>{acct().kind === 'microsoft' ? t('shell.microsoftAccount') : t('shell.offlineProfile')}</small>
                   </span>
                   <Badge tone={acct().kind === 'microsoft' ? 'green' : 'amber'}>{acct().kind === 'microsoft' ? 'MSA' : 'Offline'}</Badge>
                 </>
@@ -584,11 +614,11 @@ const App: Component = () => {
           <Show when={updateInfo()?.available}>
             <button type="button" class="sidebar-update" onClick={() => router.navigate('/settings')}>
               <Icon name="download" size={14} />
-              <span>Update {updateInfo()!.latest_version}</span>
+              <span>{t('shell.update', { version: updateInfo()!.latest_version })}</span>
             </button>
           </Show>
-          <div class="sidebar-foot">
-            <span>v0.2.4</span>
+          <div class="sidebar-foot" data-no-translate="true">
+            <span>v0.3.0</span>
             <span>Rust + Tauri + Solid</span>
           </div>
         </aside>
@@ -610,7 +640,7 @@ const App: Component = () => {
                   <span>{activeJobCount()} running</span>
                 </button>
               </Show>
-              <IconButton icon={resolveTheme(settings().theme) === 'dark' ? 'sun' : 'moon'} label="Toggle light or dark theme" onClick={() => void quickToggleTheme()} />
+              <IconButton icon={resolveTheme(settings().theme, customThemes()) === 'dark' ? 'sun' : 'moon'} label="Toggle light or dark theme" onClick={() => void quickToggleTheme()} />
             </div>
           </header>
 

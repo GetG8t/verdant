@@ -33,6 +33,13 @@ import type {
   SkinVariant,
   UpdateInfo,
   UpdateInstancePatch,
+  ExternalImportScan,
+  ExternalImportResult,
+  ExternalSkinImportResult,
+  CustomTheme,
+  BugReportInput,
+  BugReportResult,
+  LatestLogInfo,
 } from './types';
 
 /**
@@ -87,6 +94,20 @@ export interface Bridge {
   detect_conflicts?(instanceId: string): Promise<ConflictReport[]>;
 
   // ── Providers ────────────────────────────────────────────────
+  // ── Import from other launchers ─────────────────────────────
+  scan_launcher_imports(): Promise<ExternalImportScan>;
+  import_external_instances(ids: string[]): Promise<ExternalImportResult>;
+  import_external_skins(ids: string[]): Promise<ExternalSkinImportResult>;
+
+  // ── Themes ──────────────────────────────────────────────────
+  list_custom_themes(): Promise<CustomTheme[]>;
+  pick_and_import_theme_zip(): Promise<CustomTheme | null>;
+  delete_custom_theme(id: string): Promise<void>;
+
+  // ── Bug reports ─────────────────────────────────────────────
+  report_bug(input: BugReportInput): Promise<BugReportResult>;
+  latest_log_info(): Promise<LatestLogInfo | null>;
+
   search_modrinth(args: SearchModrinthArgs): Promise<ModrinthSearch>;
   get_modrinth_project(idOrSlug: string): Promise<ModrinthProject>;
   get_modrinth_versions(projectId: string, gameVersion?: string | null, loader?: string | null): Promise<ModrinthVersion[]>;

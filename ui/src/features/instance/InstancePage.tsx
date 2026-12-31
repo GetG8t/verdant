@@ -774,7 +774,7 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                               <img src={iconSrc()!} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onError={() => setIconFailed(true)} />
                             </Show>
                           </div>
-                          <div class="content-main">
+                          <div class="content-main" data-no-translate="true">
                             <strong class="content-name">{rec.name}</strong>
                             <div class="content-meta">
                               <span class="content-file" title={rec.filename}>{rec.filename}</span>

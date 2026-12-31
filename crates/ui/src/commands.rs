@@ -18,6 +18,8 @@ use verdant_core::model::{
 use verdant_core::Error;
 use verdant_instances::process::{redact_secrets, LogLine};
 use verdant_instances::service::helpers::InstallOutcome;
+use verdant_instances::service::migration::{ExternalImportResult, ExternalImportScan, ExternalSkinImportResult};
+use verdant_instances::service::report::{BugReportInput, BugReportResult};
 use verdant_instances::service::versions::McVersionInfo;
 use verdant_instances::service::{ConflictReport, HealthReport, LoginPoll, ScreenshotRecord};
 use verdant_providers::curseforge::{CfFile, CfMod, CfModPage};
@@ -51,6 +53,7 @@ pub async fn bootstrap(app: App, state: State<'_, crate::AppState>) -> IpcResult
         .setting("theme")
         .await?
         .unwrap_or_else(|| "dark".into());
+    let language = service.store.setting("language").await?;
     let reduced_motion = service
         .store
         .setting("reduced_motion")
@@ -82,6 +85,7 @@ pub async fn bootstrap(app: App, state: State<'_, crate::AppState>) -> IpcResult
         skins,
         settings: SettingsDto {
             theme,
+            language,
             reduced_motion,
             curseforge_base_url: integrations.curseforge_base_url.clone(),
             discord_rpc_enabled,
@@ -1670,4 +1674,99 @@ pub async fn install_curseforge_file(
             })
         },
     ))
+}
+
+
+// ── Import from other launchers ────────────────────────────
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn scan_launcher_imports(
+    state: State<'_, crate::AppState>,
+) -> IpcResult<ExternalImportScan> {
+    Ok(state.service.scan_launcher_imports().await?)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn import_external_instances(
+    state: State<'_, crate::AppState>,
+    ids: Vec<String>,
+) -> IpcResult<ExternalImportResult> {
+    Ok(state.service.import_external_instances(&ids).await?)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn import_external_skins(
+    state: State<'_, crate::AppState>,
+    ids: Vec<String>,
+) -> IpcResult<ExternalSkinImportResult> {
+    Ok(state.service.import_external_skins(&ids).await?)
+}
+
+// ── Custom themes ──────────────────────────────────────────
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn list_custom_themes(
+    state: State<'_, crate::AppState>,
+) -> IpcResult<Vec<crate::themes::ThemeInfo>> {
+    Ok(crate::themes::list_custom_themes(&state.service.paths.root))
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn pick_and_import_theme_zip(
+    app: App,
+    state: State<'_, crate::AppState>,
+) -> IpcResult<Option<crate::themes::ThemeInfo>> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Choose a Verdant theme ZIP")
+        .add_filter("Verdant theme", &["zip"])
+        .blocking_pick_file()
+        .and_then(|file| file.into_path().ok());
+    let Some(path) = picked else { return Ok(None) };
+    crate::themes::import_theme_zip(&state.service.paths.root, &path)
+        .map(Some)
+        .map_err(|message| IpcError { code: "invalid_input".into(), message })
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn delete_custom_theme(
+    state: State<'_, crate::AppState>,
+    id: String,
+) -> IpcResult<()> {
+    crate::themes::delete_custom_theme(&state.service.paths.root, &id)
+        .map_err(|message| IpcError { code: "invalid_input".into(), message })?;
+    let key = format!("custom:{}", id.trim().to_ascii_lowercase());
+    if let Ok(Some(theme)) = state.service.store.setting("theme").await {
+        if theme == key {
+            let _ = state.service.set_setting("theme", "dark").await;
+        }
+    }
+    Ok(())
+}
+
+// ── Bug reports ────────────────────────────────────────────
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn report_bug(
+    state: State<'_, crate::AppState>,
+    input: BugReportInput,
+) -> IpcResult<BugReportResult> {
+    let result = state.service.report_bug(&input).await?;
+    if let Some(url) = result.mailto_url.as_deref() {
+        open::that_detached(url)
+            .map_err(|err| internal(format!("Could not open the email app: {err}")))?;
+    }
+    Ok(result)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn latest_log_info(
+    state: State<'_, crate::AppState>,
+) -> IpcResult<Option<Value>> {
+    Ok(state
+        .service
+        .latest_log_info()
+        .await
+        .map(|(name, bytes)| serde_json::json!({ "name": name, "bytes": bytes })))
 }

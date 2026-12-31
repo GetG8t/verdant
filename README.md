@@ -27,8 +27,8 @@ Windows x64 builds are available in [Releases](https://github.com/GetG8t/verdant
 
 | File | Description |
 |---|---|
-| `Verdant_0.2.4_x64-setup.exe` | Installer (NSIS, English and Russian). Recommended |
-| `Verdant_0.2.4_x64_portable.zip` | Portable build: extract and run `verdant-ui.exe` |
+| `Verdant_0.3.0_x64-setup.exe` | Installer (NSIS, English and Russian). Recommended |
+| `Verdant_0.3.0_x64_portable.zip` | Portable build: extract and run `verdant-ui.exe` |
 
 > **Microsoft sign-in works right after installation**: the build includes a public
 > Nintendo Switch client ID (`00000000441cc96b`). On the Accounts screen, click
@@ -82,8 +82,19 @@ Methodology and raw numbers: [docs/benchmarks.md](docs/benchmarks.md).
 - **New Year effects**: snow, garlands, and trees from December 31 through January 3, a
   once-per-year fireworks greeting synced to a soundtrack, and a Settings toggle to
   disable seasonal effects.
+- **Import from other launchers**: scan Modrinth App, Prism Launcher, MultiMC,
+  CurseForge, GDLauncher, and the official Minecraft Launcher from **Library** and
+  **Skins**, then import selected instances or skins without touching the original launcher.
+- **Themes**: built-in Forest, Ocean, Ember, and Orchid palettes plus installable custom
+  ZIP themes. See [docs/THEMES.md](docs/THEMES.md) for the theme format and an example.
+- **Languages**: English, Russian, Spanish, and Simplified Chinese, with automatic system
+  language detection in **Settings → Language**.
+- **Report a bug**: send a problem description from **Settings → Report a bug**, optionally
+  attaching the latest launcher or instance log with secrets redacted.
+- **Performance**: ambient New Year effects and idle work were optimized so the launcher
+  stays near 0% CPU at rest without changing how the seasonal scene looks.
 - **Quality of life**: light/dark themes, Command Palette (`Ctrl+K`), background jobs,
-  `.mrpack` drag-and-drop, and English/Russian UI.
+  `.mrpack` drag-and-drop, and four interface languages.
 
 ## Screenshots
 
@@ -106,7 +117,7 @@ crates/
   ui/                      # Tauri v2: commands and events (job://progress, log://line, ...)
   cli/                     # `verdant` CLI, JSON-RPC bridge, bench, fixture server
 ui/                        # SolidJS + TypeScript + Vite; src/features/{library,browse,skins,accounts,settings,instance}
-docs/                      # architecture.md, modrinth-app-ideas.md, self-check.md
+docs/                      # architecture.md, THEMES.md, modrinth-app-ideas.md, self-check.md
 ```
 
 More details: [docs/architecture.md](docs/architecture.md) and

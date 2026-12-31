@@ -12,6 +12,8 @@ import { isLaunchRunning } from '../../lib/derive';
 import { toast } from '../../lib/toast';
 import { useWorkspace } from '../../lib/workspace';
 import { LOADERS, type InstanceRecord, type Loader } from '../../lib/types';
+import ImportLauncherModal from '../imports/ImportLauncherModal';
+import { useI18n } from '../../lib/i18n';
 
 const SORT_OPTIONS: { value: LibrarySort; label: string }[] = [
   { value: 'lastPlayed', label: 'Last played' },
@@ -36,6 +38,8 @@ function gradientFor(name: string): string {
 const LibraryPage: Component = () => {
   const app = useApp();
   const ws = useWorkspace();
+  const { t } = useI18n();
+  const [importOpen, setImportOpen] = createSignal(false);
   const { openAt, menu: contextMenuView } = useContextMenu();
 
   const [query, setQuery] = createSignal('');
@@ -421,6 +425,9 @@ const LibraryPage: Component = () => {
             onChange={(value) => setSort(value as LibrarySort)}
             options={SORT_OPTIONS}
           />
+          <Button icon="download" onClick={() => setImportOpen(true)} title={t('import.fromLauncher')}>
+            {t('library.importToolbar')}
+          </Button>
           <Button icon="upload" onClick={() => openPath('import')} title="Restore an instance exported by Verdant">
             Import instance
           </Button>
@@ -532,7 +539,7 @@ const LibraryPage: Component = () => {
                     </span>
                     <span class="instance-info">
                       <span class="instance-name-row">
-                        <strong class="instance-name">{inst.name}</strong>
+                        <strong class="instance-name" data-no-translate="true">{inst.name}</strong>
                         <Show when={inst.group_name}>
                           <span class="group-tag">
                             <Icon name="tag" size={11} /> {inst.group_name}
@@ -881,6 +888,7 @@ const LibraryPage: Component = () => {
           <strong>{deleteTarget()?.name}</strong> and its game directory will be removed. Shared library blobs in the CAS stay cached for other instances. This cannot be undone.
         </p>
       </Modal>
+      <ImportLauncherModal open={importOpen()} kind="instances" onClose={() => setImportOpen(false)} />
     </div>
   );
 };

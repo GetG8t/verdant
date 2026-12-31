@@ -512,7 +512,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
             {() => (
               <div class="browse-row is-skeleton">
                 <Skeleton width="56px" height="56px" radius="12px" />
-                <div class="browse-row-main">
+                <div class="browse-row-main" data-no-translate="true">
                   <Skeleton width="35%" height="18px" />
                   <Skeleton width="80%" height="13px" />
                   <Skeleton width="50%" height="12px" />
@@ -557,8 +557,8 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
                     <img src={row.icon!} alt="" loading="lazy" decoding="async" />
                   </Show>
                 </div>
-                <div class="browse-row-main">
-                  <div class="browse-title-row">
+                <div class="browse-row-main" data-no-translate="true">
+                  <div class="browse-title-row" data-no-translate="true">
                     <button type="button" class="browse-title" onClick={() => void openDetails(row)}>
                       {row.title}
                     </button>
@@ -651,7 +651,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
                   </Show>
                 </div>
                 <div>
-                  <p class="detail-desc">{project()?.description || row().description}</p>
+                  <p class="detail-desc" data-no-translate="true">{project()?.description || row().description}</p>
                   <div class="browse-chips">
                     <Badge tone="neutral">by {row().author}</Badge>
                     <For each={(project()?.categories ?? row().categories).slice(0, 5)}>{(c) => <Badge tone="neutral">{c}</Badge>}</For>
@@ -681,7 +681,7 @@ const BrowsePage: Component<{ initialKind: string }> = (props) => {
               </Show>
 
               <Show when={previewBody().trim().length > 0}>
-                <div class="detail-about">
+                <div class="detail-about" data-no-translate="true">
                   <div class="detail-about-title">About this {kind()}</div>
                   <div class="detail-about-body">
                     <Markdown text={previewBody()} />

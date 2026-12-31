@@ -28,8 +28,8 @@ Verdant — быстрый и аккуратный лаунчер Minecraft с �
 
 | Файл | Для чего |
 |---|---|
-| `Verdant_0.2.4_x64-setup.exe` | Установщик (NSIS, русский и английский). Рекомендуется |
-| `Verdant_0.2.4_x64_portable.zip` | Портативная сборка: распаковать и запустить `verdant-ui.exe` |
+| `Verdant_0.3.0_x64-setup.exe` | Установщик (NSIS, русский и английский). Рекомендуется |
+| `Verdant_0.3.0_x64_portable.zip` | Портативная сборка: распаковать и запустить `verdant-ui.exe` |
 
 > **Microsoft-вход работает сразу после установки**: в сборку встроен публичный
 > Nintendo Switch client ID (`00000000441cc96b`). На экране Accounts нажмите
@@ -84,8 +84,19 @@ Verdant — быстрый и аккуратный лаунчер Minecraft с �
   или отключить в Settings.
 - **Автообновление**: проверка новых релизов GitHub при запуске и установка
   обновления из **Settings → Updates** с перезапуском лаунчера.
+- **Импорт из других лаунчеров**: поиск сборок и скинов в Modrinth App, Prism Launcher,
+  MultiMC, CurseForge, GDLauncher и официальном лаунчере Minecraft из разделов
+  **Library** и **Skins**; исходные лаунчеры не изменяются.
+- **Темы**: встроенные Forest, Ocean, Ember и Orchid, а также пользовательские темы
+  из ZIP-архивов. Формат и пример описаны в [docs/THEMES.md](docs/THEMES.md).
+- **Языки**: английский, русский, испанский и китайский (упрощённый) с автоматическим
+  определением системного языка в **Settings → Language**.
+- **Сообщить об ошибке**: форма в **Settings → Report a bug** с возможностью приложить
+  последний лог (секреты скрываются).
+- **Производительность**: фоновые новогодние эффекты оптимизированы, чтобы лаунчер
+  оставался почти без нагрузки на CPU в простое без визуальных потерь.
 - **Комфорт**: светлая/тёмная тема, Command Palette (`Ctrl+K`), фоновые задачи,
-  drag-and-drop `.mrpack`, русский и английский интерфейс.
+  drag-and-drop `.mrpack`, четыре языка интерфейса.
 
 ## Скриншоты
 
@@ -108,7 +119,7 @@ crates/
   ui/                      # Tauri v2: команды и события (job://progress, log://line, ...)
   cli/                     # `verdant` CLI, JSON-RPC мост, bench, fixture server
 ui/                        # SolidJS + TypeScript + Vite; src/features/{library,browse,skins,accounts,settings,instance}
-docs/                      # architecture.md, modrinth-app-ideas.md, self-check.md
+docs/                      # architecture.md, THEMES.md, modrinth-app-ideas.md, self-check.md
 ```
 
 Подробнее: [docs/architecture.md](docs/architecture.md) и

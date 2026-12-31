@@ -4,6 +4,8 @@
 mod catalog_packs;
 pub mod content;
 pub mod helpers;
+pub mod migration;
+pub mod report;
 pub mod instances;
 pub mod launch;
 pub mod prepare;
@@ -1301,6 +1303,7 @@ impl LauncherService {
     pub async fn set_setting(&self, key: &str, value: &str) -> Result<()> {
         if ![
             "theme",
+            "language",
             "reduced_motion",
             "new_year_effects_enabled",
             "new_year_seen_year",
@@ -1309,8 +1312,20 @@ impl LauncherService {
         {
             return Err(Error::invalid(format!("unknown setting: {key}")));
         }
-        if key == "theme" && !["dark", "light", "system"].contains(&value) {
-            return Err(Error::invalid("theme must be dark, light or system"));
+        if key == "theme" {
+            const BUILT_IN: &[&str] = &["dark", "light", "system", "forest", "ocean", "ember", "orchid"];
+            let custom_ok = value.strip_prefix("custom:").is_some_and(|id| {
+                !id.is_empty()
+                    && id.len() <= 40
+                    && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+                    && self.paths.root.join("themes").join(format!("{id}.json")).is_file()
+            });
+            if !BUILT_IN.contains(&value) && !custom_ok {
+                return Err(Error::invalid("theme must be a built-in or installed custom theme"));
+            }
+        }
+        if key == "language" && !["system", "en", "ru", "es", "zh"].contains(&value) {
+            return Err(Error::invalid("language must be en, ru, es or zh"));
         }
         if matches!(key, "reduced_motion" | "new_year_effects_enabled")
             && !["true", "false"].contains(&value)

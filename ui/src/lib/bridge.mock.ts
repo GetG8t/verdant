@@ -1579,15 +1579,15 @@ export function createMockBridge(): Bridge {
     async check_for_update(): Promise<UpdateInfo> {
       await sleep(40);
       return {
-        current_version: '0.2.4',
-        latest_version: '0.2.4',
+        current_version: '0.3.0',
+        latest_version: '0.3.0',
         available: false,
-        title: 'Verdant 0.2.4',
+        title: 'Verdant 0.3.0',
         notes: '',
         html_url: 'https://github.com/GetG8t/verdant/releases',
         published_at: null,
-        asset_name: 'Verdant_0.2.4_x64-setup.exe',
-        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.2.4/Verdant_0.2.4_x64-setup.exe',
+        asset_name: 'Verdant_0.3.0_x64-setup.exe',
+        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.3.0/Verdant_0.3.0_x64-setup.exe',
         asset_size: 4_700_000,
       };
     },
@@ -1706,6 +1706,43 @@ export function createMockBridge(): Bridge {
         message:
           'Microsoft accepted the client id and issued a device sign-in code (valid for 15 minutes).',
       };
+    },
+    async scan_launcher_imports() {
+      await sleep(180);
+      return { instances: [], skins: [] };
+    },
+    async import_external_instances(ids: string[]) {
+      await sleep(180);
+      return { imported: [], skipped: ids };
+    },
+    async import_external_skins(ids: string[]) {
+      await sleep(180);
+      return { imported: [], skipped: ids };
+    },
+    async list_custom_themes() {
+      await sleep(60);
+      return [];
+    },
+    async pick_and_import_theme_zip() {
+      await sleep(120);
+      return null;
+    },
+    async delete_custom_theme(_id: string) {
+      await sleep(60);
+    },
+    async report_bug(input) {
+      await sleep(280);
+      return {
+        delivered: true,
+        channel: 'demo',
+        message: 'Bug report prepared (demo mode, nothing was sent).',
+        log_file: input.attach_log ? 'latest.log' : null,
+        log_bytes: input.attach_log ? 1024 : null,
+      };
+    },
+    async latest_log_info() {
+      await sleep(60);
+      return { name: 'latest.log', bytes: 1024 };
     },
     on(event, handler) {
       const set = listeners.get(event) ?? new Set<Handler>();

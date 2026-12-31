@@ -5,7 +5,7 @@
  * from the Tauri bridge can be used as-is.
  */
 
-export type Theme = 'dark' | 'light' | 'system';
+export type Theme = 'dark' | 'light' | 'system' | 'forest' | 'ocean' | 'ember' | 'orchid' | `custom:${string}`;
 
 export type Loader = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge';
 export const LOADERS: Loader[] = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'];
@@ -100,6 +100,7 @@ export interface JobSnapshot {
 
 export interface AppSettings {
   theme: Theme;
+  language?: string | null;
   reduced_motion: boolean;
   curseforge_base_url?: string | null;
   discord_rpc_enabled?: boolean;
@@ -429,4 +430,79 @@ export interface UpdateInfo {
   asset_name?: string | null;
   asset_url?: string | null;
   asset_size?: number | null;
+}
+
+
+export interface ExternalInstance {
+  id: string;
+  source: string;
+  source_key: string;
+  name: string;
+  mc_version: string;
+  loader: Loader;
+  loader_version: string | null;
+  path: string;
+  mods: number;
+  worlds: number;
+  resource_packs: number;
+  shader_packs: number;
+  max_memory_mb: number | null;
+}
+
+export interface ExternalSkin {
+  id: string;
+  source: string;
+  source_key: string;
+  name: string;
+  variant: SkinVariant;
+  preview: string;
+  path: string;
+}
+
+export interface ExternalImportScan {
+  instances: ExternalInstance[];
+  skins: ExternalSkin[];
+}
+
+export interface ExternalImportResult {
+  imported: InstanceRecord[];
+  skipped: string[];
+}
+
+export interface ExternalSkinImportResult {
+  imported: SkinRecord[];
+  skipped: string[];
+}
+
+export interface CustomTheme {
+  id: string;
+  name: string;
+  author?: string | null;
+  description?: string | null;
+  base: 'dark' | 'light';
+  colors: Record<string, string>;
+  css: string;
+  installed_at: number;
+}
+
+export interface BugReportInput {
+  description: string;
+  attach_log: boolean;
+  include_system?: boolean;
+  language?: string | null;
+  app_version?: string | null;
+}
+
+export interface BugReportResult {
+  delivered: boolean;
+  channel: string;
+  message: string;
+  log_file?: string | null;
+  log_bytes?: number | null;
+  mailto_url?: string | null;
+}
+
+export interface LatestLogInfo {
+  name: string;
+  bytes: number;
 }

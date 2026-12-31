@@ -7,6 +7,7 @@
 mod commands;
 mod discord;
 mod jobs;
+mod themes;
 mod updater;
 
 use std::sync::Arc;
@@ -40,6 +41,7 @@ pub struct Bootstrap {
 #[derive(Serialize, Default)]
 pub struct SettingsDto {
     pub theme: String,
+    pub language: Option<String>,
     pub reduced_motion: bool,
     pub curseforge_base_url: Option<String>,
     pub discord_rpc_enabled: bool,
@@ -247,6 +249,14 @@ pub fn run() {
             commands::set_microsoft_client_id,
             commands::clear_microsoft_client_id,
             commands::test_microsoft_client_id,
+            commands::scan_launcher_imports,
+            commands::import_external_instances,
+            commands::import_external_skins,
+            commands::list_custom_themes,
+            commands::pick_and_import_theme_zip,
+            commands::delete_custom_theme,
+            commands::report_bug,
+            commands::latest_log_info,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Verdant");

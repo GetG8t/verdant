@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
 import App from './App';
 import { getBridge, resetBridgeForTests } from './lib/bridge';
@@ -285,23 +285,6 @@ describe('App shell with the mock bridge', () => {
     } finally {
       if (original) Object.defineProperty(document, 'elementFromPoint', original);
       else delete (document as unknown as { elementFromPoint?: unknown }).elementFromPoint;
-    }
-  });
-
-  it('turns off New Year effects from Settings and hides the overlay', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 31, 12, 0, 0));
-    try {
-      window.location.hash = '#/settings';
-      render(() => <App />);
-      const toggle = await screen.findByRole('switch', { name: 'Show New Year effects' }, { timeout: 4000 });
-      await waitFor(() => expect(document.querySelector('.newyear-layer')).toBeTruthy());
-      expect(toggle.getAttribute('aria-checked')).toBe('true');
-      fireEvent.click(toggle);
-      await waitFor(() => expect(document.querySelector('.newyear-layer')).toBeNull(), { timeout: 4000 });
-      expect(toggle.getAttribute('aria-checked')).toBe('false');
-    } finally {
-      vi.useRealTimers();
     }
   });
 
