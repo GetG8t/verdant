@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/icon.png" width="92" alt="Verdant Launcher" />
   <h1>Verdant Launcher</h1>
-  <p><strong>Лёгкий лаунчер Minecraft: Rust-ядро, Tauri v2 и SolidJS — без Electron.</strong></p>
+  <p><strong>A lightweight Minecraft launcher with a Rust core, Tauri v2, and SolidJS — no Electron.</strong></p>
 
   <p>
     <a href="https://github.com/GetG8t/verdant/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/GetG8t/verdant?style=for-the-badge&color=63e28a&labelColor=0d1a13"></a>
@@ -12,80 +12,80 @@
   </p>
 </div>
 
+<p align="center"><a href="README.ru.md">Русская версия</a></p>
+
 ---
 
-Verdant — быстрый и аккуратный лаунчер Minecraft с установкой модов, модпаков,
-ресурспаков и шейдеров из Modrinth и CurseForge, запуском игры, собственным
-гардеробом скинов и проверкой целостности файлов. Ядро и интерфейс работают
-через Rust + Tauri, поэтому в простое Verdant занимает **≈102 МБ private memory**
-и **≈0.1% одного ядра CPU**.
+Verdant is a fast, carefully crafted Minecraft launcher for installing mods, modpacks,
+resource packs, and shaders from Modrinth and CurseForge, launching the game, managing a
+local skin wardrobe, and verifying file integrity. Its core and interface run on Rust +
+Tauri, so at idle Verdant uses **≈102 MB private memory** and **≈0.1% of one CPU core**.
 
-## Скачать
+## Download
 
-Готовые сборки для Windows x64 — в разделе [Releases](https://github.com/GetG8t/verdant/releases/latest):
+Windows x64 builds are available in [Releases](https://github.com/GetG8t/verdant/releases/latest):
 
-| Файл | Для чего |
+| File | Description |
 |---|---|
-| `Verdant_0.2.4_x64-setup.exe` | Установщик (NSIS, русский и английский). Рекомендуется |
-| `Verdant_0.2.4_x64_portable.zip` | Портативная сборка: распаковать и запустить `verdant-ui.exe` |
+| `Verdant_0.2.4_x64-setup.exe` | Installer (NSIS, English and Russian). Recommended |
+| `Verdant_0.2.4_x64_portable.zip` | Portable build: extract and run `verdant-ui.exe` |
 
-> **Microsoft-вход работает сразу после установки**: в сборку встроен публичный
-> Nintendo Switch client ID (`00000000441cc96b`). На экране Accounts нажмите
-> «Sign in with Microsoft» и пройдите Device Code. Microsoft покажет
-> «Minecraft for Nintendo Switch» — это ожидаемо. Для браузерного входа можно
-> указать собственный Azure Client ID в Settings → Integrations.
+> **Microsoft sign-in works right after installation**: the build includes a public
+> Nintendo Switch client ID (`00000000441cc96b`). On the Accounts screen, click
+> "Sign in with Microsoft" and complete Device Code sign-in. Microsoft will show
+> "Minecraft for Nintendo Switch" — this is expected. For browser sign-in, you can
+> provide your own Azure Client ID in Settings → Integrations.
 
-Требуется Windows 10/11 x64 с установленным WebView2 Runtime (в Windows 11 он уже есть).
+Requires Windows 10/11 x64 with WebView2 Runtime (included in Windows 11).
 
-## Производительность
+## Performance
 
-Замер в простое на одной машине (Windows 11, 12 логических ядер, официальные
-релизы, чистые профили, среднее за 15 секунд после 45 секунд прогрева):
+Idle measurement on one machine (Windows 11, 12 logical cores, official releases,
+clean profiles, 15-second average after a 45-second warm-up):
 
 ![Verdant vs Modrinth App](docs/assets/performance.svg)
 
-| Метрика | Verdant 0.1.0 | Modrinth App 0.25.1 | Разница |
+| Metric | Verdant 0.1.0 | Modrinth App 0.25.1 | Difference |
 |---|---:|---:|---:|
-| Private memory | **102,1 МБ** | 833,2 МБ | **≈ 8,2× меньше** |
-| Working set | **348,4 МБ** | 1601,8 МБ | **≈ 4,6× меньше** |
-| Idle CPU | **0,10%** одного ядра | 16,28% | **≈ 160× меньше** |
-| Процессов в дереве | **7** | 22 | **≈ 3,1× меньше** |
+| Private memory | **102.1 MB** | 833.2 MB | **≈ 8.2× less** |
+| Working set | **348.4 MB** | 1601.8 MB | **≈ 4.6× less** |
+| Idle CPU | **0.10%** of one core | 16.28% | **≈ 160× less** |
+| Processes in tree | **7** | 22 | **≈ 3.1× less** |
 
-Подробная методика и сырые числа — в [docs/benchmarks.md](docs/benchmarks.md).
+Methodology and raw numbers: [docs/benchmarks.md](docs/benchmarks.md).
 
-## Возможности
+## Features
 
-- **Библиотека инстансов**: Vanilla, Fabric, Quilt, Forge, NeoForge; выбор версии
-  Minecraft и загрузчика, установка, repair, клонирование, импорт/экспорт, аватары.
-- **Локальный контент и папка сборки**: моды, ресурспаки и шейдеры, добавленные
-  вручную, видны в списке содержимого; кнопка Open folder открывает папку инстанса.
-- **Смена версий**: переключение версий Modrinth и CurseForge прямо из списка
-  установленного контента.
-- **Каталог контента**: поиск и установка модов, модпаков, ресурспаков и шейдеров
-  из Modrinth и CurseForge, зависимости, выбор версий, проверка конфликтов.
-- **Запуск игры**: автоматическая загрузка Java (Adoptium), сборка classpath,
-  вход Microsoft/Xbox, офлайн-профили, live-логи, краш-репорты, playtime.
-- **Гардероб**: импорт скинов, 3D-превью на WebGL2, Classic/Slim, плащи, применение
-  к аккаунту, цветные теги и поиск по ним, сортировка карточек перетаскиванием.
-  PNG-файл скина можно просто перетащить в окно лаунчера.
-- **Новогодние эффекты**: снег, гирлянды и ёлки с 31 декабря по 3 января, одноразовый
-  салют с поздравлением в Новый год (запоминается по году) и переключатель в
-  Settings, чтобы отключить оформление.
-- **Скриншоты**: общая галерея и галерея инстанса, подписи с именем и временем,
-  удаление файлов и миниатюр.
-- **Обмен сборками**: экспорт инстанса в один `.zip` (настройки, моды, конфиги и
-  мир) и импорт на другом компьютере — с нативными диалогами выбора файла.
-- **Поиск по установленному**: фильтр модов, ресурспаков и шейдеров внутри
-  инстанса по названию, файлу и версии.
-- **Discord Rich Presence**: отображение запущенной сборки, версии Minecraft и
-  загрузчика в Discord. Включено по умолчанию; Application ID можно заменить
-  или отключить в Settings.
-- **Автообновление**: проверка новых релизов GitHub при запуске и установка
-  обновления из **Settings → Updates** с перезапуском лаунчера.
-- **Комфорт**: светлая/тёмная тема, Command Palette (`Ctrl+K`), фоновые задачи,
-  drag-and-drop `.mrpack`, русский и английский интерфейс.
+- **Instance library**: Vanilla, Fabric, Quilt, Forge, and NeoForge; choose a
+  Minecraft version and loader, install, repair, clone, import/export, and set avatars.
+- **Local content and instance folder**: mods, resource packs, and shaders added
+  manually are shown in the content list; the Open folder button opens the instance folder.
+- **Version switching**: switch Modrinth and CurseForge content versions directly from
+  the installed content list.
+- **Content catalog**: search and install mods, modpacks, resource packs, and shaders
+  from Modrinth and CurseForge, with dependencies, version selection, and conflict checks.
+- **Game launching**: automatic Java download (Adoptium), classpath construction,
+  Microsoft/Xbox sign-in, offline profiles, live logs, crash reports, and playtime.
+- **Wardrobe**: skin import, WebGL2 3D preview, Classic/Slim models, capes, applying to
+  an account, colored tags with tag search, and drag-to-reorder cards. You can also drop
+  a skin `.png` directly into the launcher window.
+- **Screenshots**: a shared gallery and per-instance galleries, captions with name and
+  timestamp, and file/thumbnail deletion.
+- **Instance sharing**: export an instance as a single `.zip` (settings, mods, configs,
+  and worlds) and import it on another computer using native file dialogs.
+- **Installed-content search**: filter mods, resource packs, and shaders inside an
+  instance by name, filename, and version.
+- **Discord Rich Presence**: show the running instance, Minecraft version, and loader in
+  Discord. Enabled by default; the Application ID can be replaced or disabled in Settings.
+- **Automatic updates**: check GitHub Releases for a new launcher version at startup and
+  install updates from **Settings → Updates**, which restarts the launcher.
+- **New Year effects**: snow, garlands, and trees from December 31 through January 3, a
+  once-per-year fireworks greeting synced to a soundtrack, and a Settings toggle to
+  disable seasonal effects.
+- **Quality of life**: light/dark themes, Command Palette (`Ctrl+K`), background jobs,
+  `.mrpack` drag-and-drop, and English/Russian UI.
 
-## Скриншоты
+## Screenshots
 
 | Library | Browse |
 |---|---|
@@ -95,90 +95,90 @@ Verdant — быстрый и аккуратный лаунчер Minecraft с �
 
 ---
 
-## Структура
+## Project layout
 
 ```text
 Cargo.toml                 # Rust workspace
 crates/
-  core/                    # ошибки, пути, SQLite-воркер, задачи, HTTP+ETag, Downloader, CAS, архивы, path guard
+  core/                    # errors, paths, SQLite worker, jobs, HTTP+ETag, Downloader, CAS, archives, path guard
   providers/               # Modrinth, CurseForge, Mojang, Fabric/Quilt meta, Adoptium/Java, Microsoft auth, skins, .mrpack
-  instances/               # хранилище, сервис: prepare/launch/process/logs, установка контента, pack'и, импорт/экспорт
-  ui/                      # Tauri v2: команды и события (job://progress, log://line, ...)
-  cli/                     # `verdant` CLI, JSON-RPC мост, bench, fixture server
+  instances/               # storage, service: prepare/launch/process/logs, content install, packs, import/export
+  ui/                      # Tauri v2: commands and events (job://progress, log://line, ...)
+  cli/                     # `verdant` CLI, JSON-RPC bridge, bench, fixture server
 ui/                        # SolidJS + TypeScript + Vite; src/features/{library,browse,skins,accounts,settings,instance}
 docs/                      # architecture.md, modrinth-app-ideas.md, self-check.md
 ```
 
-Подробнее: [docs/architecture.md](docs/architecture.md) и
+More details: [docs/architecture.md](docs/architecture.md) and
 [docs/modrinth-app-ideas.md](docs/modrinth-app-ideas.md).
 
-## Требования
+## Requirements
 
-- Rust **stable ≥ 1.85** (использован 1.101).
-- Node.js **≥ 20** и npm (Vite 7/Solid 1.9).
-- Windows: WebView2 Runtime, C++ toolchain или GNU toolchain (см. ниже).
-- Linux: `webkit2gtk-4.1`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` (для Tauri v2).
+- Rust **stable ≥ 1.85** (built with 1.101).
+- Node.js **≥ 20** and npm (Vite 7 / Solid 1.9).
+- Windows: WebView2 Runtime and a C++ or GNU toolchain (see below).
+- Linux: `webkit2gtk-4.1`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` (for Tauri v2).
 - macOS: Xcode Command Line Tools.
-- Java устанавливается автоматически (Adoptium) для запуска игры.
+- Java is installed automatically (Adoptium) when launching the game.
 
-### Windows без Visual Studio
+### Windows without Visual Studio
 
-Tauri v2 официально поддерживает MSVC, но проект проверен и собирается с
-**GNU toolchain**: `rustup default stable-x86_64-pc-windows-gnu` + MinGW-w64
-(например, [winlibs](https://winlibs.com/)) в `PATH`. `WebView2Loader.dll` не
-требуется: грузится системный WebView2. Если MSVC уже есть —
-`rustup default stable-msvc` тоже работает.
+Tauri v2 officially supports MSVC, but this project has been tested and builds with the
+**GNU toolchain**: `rustup default stable-x86_64-pc-windows-gnu` plus MinGW-w64
+(for example, [winlibs](https://winlibs.com/)) on `PATH`. `WebView2Loader.dll` is not
+required because the system WebView2 is loaded. If MSVC is already installed,
+`rustup default stable-msvc` works too.
 
-> Если путь к проекту содержит `;` (как на машине, где он разрабатывался),
-> npm предупреждает о недоступности `node_modules/.bin`, а Vite/Vitest падают
-> на реальном пути к `index.html`; кроме того, `dlltool`/`windres` не любят
-> такой путь в `TMP`. Поэтому `npm run build` и `npm test` в `ui/package.json`
-> используют обёртки `scripts/ui-build.mjs` и `scripts/ui-test.mjs`: они
-> копируют исходники во временный каталог без `;`, подключают `node_modules`
-> junction-ссылкой и пишут результат обратно в `ui/dist`. Скрипты
-> `scripts/check.ps1`, `smoke.ps1` и `perf.ps1` дополнительно создают
-> `subst`-диск и чистый `TEMP`. На «нормальном» пути всё это безвредно.
+> If the project path contains `;` (as on the machine it was developed on),
+> npm warns that `node_modules/.bin` is unavailable, Vite/Vitest fail on the real
+> `index.html` path, and `dlltool`/`windres` dislike such paths in `TMP`. That is why
+> `npm run build` and `npm test` in `ui/package.json` use wrappers
+> `scripts/ui-build.mjs` and `scripts/ui-test.mjs`: they copy sources into a temporary
+> directory without `;`, link `node_modules` with a junction, and write the result back
+> to `ui/dist`. `scripts/check.ps1`, `smoke.ps1`, and `perf.ps1` additionally create a
+> `subst` drive and a clean `TEMP`. Everything is harmless on a "normal" path.
 
-## Сборка и запуск
+## Build and run
 
 ```bash
-# 1. Фронтенд
+# 1. Frontend
 cd ui
 npm install
-npm run build        # typecheck + production build в ui/dist
+npm run build        # typecheck + production build into ui/dist
 
-# 2. Rust (из корня; target можно направить в короткий путь через CARGO_TARGET_DIR)
+# 2. Rust (from the repository root; target can be redirected with CARGO_TARGET_DIR)
 cargo build --release -p verdant-ui -p verdant-cli
 
-# 3. Запуск
-./target/release/verdant-ui[.exe]       # десктопное приложение
+# 3. Run
+./target/release/verdant-ui[.exe]       # desktop app
 ./target/release/verdant[.exe] --help   # headless CLI/RPC
 ```
 
-Для разработки: `cd ui && npm run dev` (Vite на :1420), затем
-`cargo run -p verdant-ui` с `devUrl` из `crates/ui/tauri.conf.json`. Установщик
-не собирается (`bundle.active=false`): используется portable-бинарник.
+For development: `cd ui && npm run dev` (Vite on :1420), then
+`cargo run -p verdant-ui` with `devUrl` from `crates/ui/tauri.conf.json`. The current
+configuration does not produce an installer build by default; use the portable binary.
 
-### Быстрые действия в лаунчере
+### Quick actions in the launcher
 
-- **Library → New instance**: выберите Minecraft и совместимую версию Fabric,
-  Quilt, Forge или NeoForge из списков с поиском. Для предварительных сборок
-  Minecraft включите **Show snapshots**. **Create & install** сразу запускает загрузку.
-- **Browse → Modpacks → Install**: Verdant скачает сборку из Modrinth или CurseForge
-  и создаст отдельный инстанс с Minecraft и загрузчиком из манифеста пакета.
-  Для конкретной версии откройте **Details**. По окончании нажмите **Open instance**.
-  CurseForge требует API-ключ; если автор запретил автоматическую загрузку, Verdant покажет ссылку и инструкцию.
-- **Browse → Preview**: клик по строке мода, модпака, ресурспака или шейдера
-  открывает карточку проекта с кратким описанием, галереей изображений и выбором версии.
-- **Background jobs**: стрелка сворачивает панель и во время установки.
-  **Clear finished** убирает завершённые записи, не прерывая активные задачи.
+- **Library → New instance**: pick Minecraft and a compatible Fabric, Quilt, Forge, or
+  NeoForge version from searchable lists. Enable **Show snapshots** for Minecraft
+  preview builds. **Create & install** starts downloading immediately.
+- **Browse → Modpacks → Install**: Verdant downloads the pack from Modrinth or
+  CurseForge and creates a separate instance with the Minecraft version and loader from
+  the pack manifest. Open **Details** for a specific version. When finished, click
+  **Open instance**. CurseForge requires an API key; if the author disallows automatic
+  downloads, Verdant shows a link and instructions.
+- **Browse → Preview**: clicking a mod, modpack, resource pack, or shader row opens a
+  project card with a short description, image gallery, and version selection.
+- **Background jobs**: the arrow collapses the panel even during installation.
+  **Clear finished** removes completed jobs without interrupting active tasks.
 
-### Сборка релиза на Windows с GNU
+### Windows release build with GNU
 
-Tauri включает dev-режим (`devUrl`) до тех пор, пока у крейта `tauri` нет
-feature `custom-protocol`. В `crates/ui/Cargo.toml` она включена, поэтому
-обычный `cargo build --release -p verdant-ui` встраивает `ui/dist` и не требует
-Vite dev-сервера. Для Tauri CLI используйте `pnpm tauri build` как обычно.
+Tauri stays in dev mode (`devUrl`) until the `tauri` crate has the `custom-protocol`
+feature. It is enabled in `crates/ui/Cargo.toml`, so a regular
+`cargo build --release -p verdant-ui` embeds `ui/dist` and does not need a Vite dev
+server. For the Tauri CLI, use `pnpm tauri build` as usual.
 
 ```powershell
 $env:CARGO_TARGET_DIR = 'C:\v-target'
@@ -186,108 +186,126 @@ $env:TEMP = 'C:\v-tmp'; $env:TMP = $env:TEMP
 cargo build --release -p verdant-ui -p verdant-cli
 ```
 
-### Скрипты самопроверки
+### Self-check scripts
 
 ```powershell
-powershell -File scripts\check.ps1                 # fmt, check, clippy, тесты, UI typecheck/build/test/lint
-powershell -File scripts\check.ps1 -WithSmoke      # + сквозной fixture smoke (нужен JDK 21+)
-powershell -File scripts\smoke.ps1                 # только вертикальный срез на fixture-сервере
-powershell -File scripts\perf.ps1                  # CLI bench: RSS и пропускная способность
-powershell -File scripts\perf.ps1 -Gui             # + RSS/CPU дерева процессов GUI в простое
-powershell -File scripts\live-e2e.ps1 -HomeDir <dir>  # живые Modrinth/CurseForge/UI + реальный запуск Fabric и repair
-powershell -File scripts\live-smoke.ps1 -NoBuild      # живая матрица запусков Vanilla/Fabric/Quilt/Forge/NeoForge
+powershell -File scripts\check.ps1                 # fmt, check, clippy, tests, UI typecheck/build/test/lint
+powershell -File scripts\check.ps1 -WithSmoke      # + end-to-end fixture smoke (requires JDK 21+)
+powershell -File scripts\smoke.ps1                 # fixture-server vertical slice only
+powershell -File scripts\perf.ps1                  # CLI bench: RSS and throughput
+powershell -File scripts\perf.ps1 -Gui             # + idle GUI process-tree RSS/CPU
+powershell -File scripts\live-e2e.ps1 -HomeDir <dir>  # live Modrinth/CurseForge/UI + real Fabric launch and repair
+powershell -File scripts\live-smoke.ps1 -NoBuild      # live launch matrix for Vanilla/Fabric/Quilt/Forge/NeoForge
 ```
 
-`live-e2e.ps1` работает с настоящими сервисами (Modrinth API, CDN, Mojang) и
-реальным окном `verdant-ui.exe`: поиск и установка `.mrpack`, отказ CurseForge
-без ключа, сообщения проверки ключей, Play → ожидание окна Minecraft с
-титульным экраном → корректное закрытие (WM_CLOSE) → проверка playtime и
-`exit_code=0`, затем удаление client jar → `instance repair` → восстановление.
-Если порт отладки WebView2 `9222` недоступен, задайте `-CdpPort 9226`.
-Если в окружении (или в Settings) есть ключ CurseForge или Microsoft Client ID,
-скрипт проверяет соответствующую настройку через Tauri. Реальный поиск и установка
-JEI с зависимостями из CurseForge отдельно проверены через CLI.
-`live-smoke.ps1` прогоняет 6 живых конфигураций (Vanilla 1.21.1 и 26.4.1,
-Fabric, Quilt, Forge, NeoForge) и сохраняет скриншоты и `artifacts/live/live-summary.json`.
+`live-e2e.ps1` exercises real services (Modrinth API, CDN, Mojang) and a real
+`verdant-ui.exe` window: search and install `.mrpack`, CurseForge denial without a key,
+key-check messages, Play → wait for the Minecraft window with the title screen → clean
+close (WM_CLOSE) → verify playtime and `exit_code=0`, then delete the client jar →
+`instance repair` → recovery. If WebView2 debugging port `9222` is unavailable, pass
+`-CdpPort 9226`. If the environment (or Settings) contains a CurseForge key or Microsoft
+Client ID, the script checks the corresponding setting through Tauri. Real search and
+installation of JEI with dependencies from CurseForge has also been verified separately
+through the CLI. `live-smoke.ps1` runs six live configurations (Vanilla 1.21.1 and
+26.4.1, Fabric, Quilt, Forge, NeoForge) and saves screenshots plus
+`artifacts/live/live-summary.json`.
 
-Для отладки реального WebView можно запустить `verdant-ui.exe` с
-`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` и
-использовать `scripts/cdp_eval.py`, `cdp_console.py`, `cdp_shot.py` (нужен
+To debug the real WebView, start `verdant-ui.exe` with
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` and use
+`scripts/cdp_eval.py`, `cdp_console.py`, and `cdp_shot.py` (requires
 `pip install websocket-client`).
 
-## Настройка
+## Configuration
 
-Все настройки — переменные окружения или `VERDANT_HOME`; секретов в коде нет.
-Ключи интеграций можно задать и в UI: **Settings → Integrations** — сохранить,
-проверить соединение и очистить. Приоритет у переменной окружения: если она
-задана, сохранённое в UI значение игнорируется (поле показывает источник).
-В логах ключи и токены не появляются.
+All configuration is via environment variables or `VERDANT_HOME`; there are no secrets in
+the code. Integration credentials can also be managed in the UI: **Settings →
+Integrations** stores, tests, and clears them. Environment variables take precedence: if
+one is set, the value saved in the UI is ignored (the field shows its source). Keys and
+tokens never appear in logs.
 
-| Переменная | Назначение |
+| Variable | Purpose |
 |---|---|
-| `VERDANT_HOME` | Каталог данных лаунчера (по умолчанию `%LOCALAPPDATA%\Verdant\Verdant Launcher` / `~/.local/share/verdant-launcher` / `~/Library/Application Support/dev.Verdant.Verdant Launcher`) |
-| `CURSEFORGE_API_KEY` (или `CF_API_KEY`) | Ключ CurseForge API (переменная важнее сохранённого в UI). Без ключа каталог CurseForge показывает «Key missing», остальное работает; для сборок с запретом сторонней загрузки UI всё равно предлагает ручную загрузку |
-| `CURSEFORGE_BASE_URL` | Альтернативный прокси/база CurseForge API (по умолчанию `https://api.curseforge.com/v1`) |
-| `VERDANT_MS_CLIENT_ID` | Свой Client ID публичного Azure-приложения для входа Microsoft/Xbox (переменная важнее сохранённого в UI и встроенного Nintendo Switch ID) |
-| `VERDANT_MODRINTH_BASE_URL`, `VERDANT_MOJANG_MANIFEST_URL`, `VERDANT_FABRIC_META_URL`, `VERDANT_QUILT_META_URL`, `VERDANT_RESOURCES_BASE_URL`, `VERDANT_ADOPTIUM_BASE_URL`, `VERDANT_SKIN_API_BASE_URL` | Переопределения базовых URL (используются в тестах и корпоративных прокси) |
-| `RUST_LOG` | Уровень логов Rust (по умолчанию `warn`) |
+| `VERDANT_HOME` | Launcher data directory (default: `%LOCALAPPDATA%\Verdant\Verdant Launcher` / `~/.local/share/verdant-launcher` / `~/Library/Application Support/dev.Verdant.Verdant Launcher`) |
+| `CURSEFORGE_API_KEY` (or `CF_API_KEY`) | CurseForge API key (environment takes precedence over the UI). Without a key, the CurseForge catalog shows "Key missing"; everything else still works. For packs that disallow third-party downloads, the UI still offers manual download |
+| `CURSEFORGE_BASE_URL` | Alternative CurseForge API proxy/base URL (default `https://api.curseforge.com/v1`) |
+| `VERDANT_MS_CLIENT_ID` | Custom public Azure application Client ID for Microsoft/Xbox sign-in (takes precedence over the UI value and the built-in Nintendo Switch ID) |
+| `VERDANT_MODRINTH_BASE_URL`, `VERDANT_MOJANG_MANIFEST_URL`, `VERDANT_FABRIC_META_URL`, `VERDANT_QUILT_META_URL`, `VERDANT_RESOURCES_BASE_URL`, `VERDANT_ADOPTIUM_BASE_URL`, `VERDANT_SKIN_API_BASE_URL` | Base URL overrides (used by tests and corporate proxies) |
+| `RUST_LOG` | Rust log level (default `warn`) |
 
 ### CurseForge API key
 
-1. Откройте <https://console.curseforge.com> → **API Keys** → создайте ключ.
-2. **Settings → Integrations → CurseForge API key** → вставьте ключ → **Save key**.
-   Кнопка **Test connection** проверяет ключ (поле можно оставить пустым, чтобы
-   проверить уже сохранённый ключ), **Clear** удаляет его.
-3. Ключ хранится не в SQLite, а в ОС keyring: сервис `dev.verdant.launcher`,
-   запись `integration.curseforge_api_key` (в Windows Credential Manager —
-   target `integration.curseforge_api_key.dev.verdant.launcher`).
+1. Open <https://console.curseforge.com> → **API Keys** → create a key.
+2. **Settings → Integrations → CurseForge API key** → paste the key → **Save key**.
+   The **Test connection** button validates the key (leave the field empty to test the
+   already saved key); **Clear** removes it.
+3. The key is stored in the OS keyring rather than SQLite: service
+   `dev.verdant.launcher`, entry `integration.curseforge_api_key` (in Windows Credential
+   Manager the target is `integration.curseforge_api_key.dev.verdant.launcher`).
 
-Альтернатива — переменная `CURSEFORGE_API_KEY` / `CF_API_KEY` (она имеет
-приоритет и в keyring не копируется).
+Alternatively, use `CURSEFORGE_API_KEY` / `CF_API_KEY` (it takes precedence and is not
+copied to the keyring).
 
 ### Microsoft / Xbox (Azure App Registration)
 
-В релизной сборке Verdant уже активен встроенный публичный Nintendo Switch client ID (`00000000441cc96b`), поэтому вход Microsoft работает сразу после установки через Device Code. Microsoft показывает «Minecraft for Nintendo Switch» — это нормально. Для браузерного входа (Authorization Code + PKCE) зарегистрируйте собственное публичное приложение Entra ID; client secret не нужен.
+The release build already has a public Nintendo Switch client ID enabled
+(`00000000441cc96b`), so Microsoft sign-in works right after installation through Device
+Code. Microsoft displays "Minecraft for Nintendo Switch" — this is normal. For browser
+sign-in (Authorization Code + PKCE), register your own Entra ID public application; no
+client secret is needed.
 
-1. <https://portal.azure.com> → **Microsoft Entra ID** → **App registrations**
-   → **New registration**. Supported account types:
-   «Accounts in any organizational directory and personal Microsoft accounts».
-2. **Authentication** → **Add a platform** → **Mobile and desktop applications** → добавьте `http://localhost` для браузерного входа. Verdant слушает только `127.0.0.1` на свободном порту. Для входа по коду включите **Allow public client flows** = **Yes**.
-3. Скопируйте **Application (client) ID** (публичный GUID).
-4. **Settings → Integrations → Azure application (client) ID** → вставьте →
-   **Save client id** → **Test with Microsoft** (запрашивает device code и
-   проверяет, что приложение принимает поток; вход не выполняется).
-5. **Accounts → Sign in with Microsoft → Continue in your browser** открывает системный браузер (Authorization Code + PKCE S256). **Use a one-time code** показывает код для страницы Microsoft; redirect URI в этом режиме не нужен. В обоих случаях войдите аккаунтом с Minecraft: Java Edition.
+1. <https://portal.azure.com> → **Microsoft Entra ID** → **App registrations** →
+   **New registration**. Supported account types: "Accounts in any organizational
+   directory and personal Microsoft accounts".
+2. **Authentication** → **Add a platform** → **Mobile and desktop applications** → add
+   `http://localhost` for browser sign-in. Verdant listens only on `127.0.0.1` using a
+   free port. For device-code sign-in, set **Allow public client flows** = **Yes**.
+3. Copy the **Application (client) ID** (a public GUID).
+4. **Settings → Integrations → Azure application (client) ID** → paste it →
+   **Save client id** → **Test with Microsoft** (requests a device code and verifies
+   that the application accepts the flow; it does not sign in).
+5. **Accounts → Sign in with Microsoft → Continue in your browser** opens the system
+   browser (Authorization Code + PKCE S256). **Use a one-time code** shows a code for
+   the Microsoft page; this mode does not need a redirect URI. In either case, sign in
+   with an account that owns Minecraft: Java Edition.
 
-Встроенный Nintendo Switch Client ID поддерживает только Device Code через legacy Live Connect со scope `service::user.auth.xboxlive.com::MBI_SSL`. Его можно переопределить собственным Entra Client ID в Settings или переменной `VERDANT_MS_CLIENT_ID`; после очистки сохранённого ID лаунчер возвращается к встроенному варианту.
+The built-in Nintendo Switch Client ID supports only Device Code through legacy Live
+Connect with the `service::user.auth.xboxlive.com::MBI_SSL` scope. You can override it
+with your own Entra Client ID in Settings or via `VERDANT_MS_CLIENT_ID`; clearing the
+saved ID returns the launcher to the built-in option.
 
-После входа скин и плащ меняются в **Wardrobe**: **Apply to account** загружает PNG через `POST /minecraft/profile/skins` (multipart `variant` + `file`) и показывает результат только после подтверждения от Mojang (активный скин должен появиться в профиле из ответа). Список плащей берётся из `GET /minecraft/profile`, сохранение — `PUT/DELETE /minecraft/profile/capes/active`. Уже запущенную игру нужно перезапустить, чтобы увидеть новый скин.
+After signing in, change your skin and cape in **Wardrobe**: **Apply to account** uploads
+the PNG via `POST /minecraft/profile/skins` (multipart `variant` + `file`) and reports
+success only after Mojang confirms it (the active skin must appear in the response
+profile). The cape list comes from `GET /minecraft/profile`, and saving uses
+`PUT/DELETE /minecraft/profile/capes/active`. Restart an already running game to see the
+new skin.
 
-В гардеробе скины можно переименовывать, у каждой карточки есть превью головы, а переключатель **Classic/Slim** сохраняет выбранную модель для скина. Кнопка **Run** включает анимацию бега в 3D-превью; автоповорот отключён.
+In the wardrobe, skins can be renamed, each card has a head preview, and the
+**Classic/Slim** switch saves the selected model for that skin. The **Run** button plays
+a walking animation in the 3D preview; auto-rotation is disabled.
 
-Client ID — публичный идентификатор, он хранится в таблице `settings` SQLite
-(ключ `microsoft_client_id`). Refresh-токен Microsoft, access-токены и ключ
-CurseForge в SQLite не попадают: refresh-токен — только в ОС keyring (Windows
-Credential Manager / macOS Keychain / Secret Service). Универсальная команда
-`set_setting` отклоняет запись credential-ключей (`integration.*`,
-`microsoft_client_id`).
+The Client ID is a public identifier stored in the SQLite `settings` table (key
+`microsoft_client_id`). Microsoft refresh tokens, access tokens, and the CurseForge key
+never go into SQLite: the refresh token is stored only in the OS keyring (Windows
+Credential Manager / macOS Keychain / Secret Service). The generic `set_setting` command
+rejects credential keys (`integration.*`, `microsoft_client_id`).
 
 ## CLI (headless)
 
-Интерфейс для сценариев и самопроверки — те же `LauncherService`, что у UI.
+The scripting and self-check interface uses the same `LauncherService` as the UI.
 
 ```text
-verdant info                              # путь данных, версия, статус провайдеров
+verdant info                              # data path, version, provider status
 verdant instance create --name "My pack" --mc-version 1.21.1 --loader fabric --loader-version 0.16.10
 verdant instance list | show <id>
 verdant account add-offline --username Steve
 verdant instance add-content <id> --project sodium --kind mod
 verdant instance add-content <id> --pack C:\path\to\pack.mrpack
 verdant instance add-content <id> --project 238222 --file-id 5555555 --provider curseforge
-verdant prepare <id>                      # скачать/проверить библиотеки и ассеты без запуска
-verdant instance install <id>             # то же, что prepare, для готового инстанса
-verdant instance repair <id>              # принудительная перепроверка хешей всех файлов и докачка/починка
-verdant instance launch <id>              # запуск с потоком логов; --cancel-after <сек>
+verdant prepare <id>                      # download/verify libraries and assets without launching
+verdant instance install <id>             # same as prepare for an existing instance
+verdant instance repair <id>              # force re-check all file hashes and re-download/repair
+verdant instance launch <id>              # launch with log streaming; --cancel-after <sec>
 verdant instance logs <id> --tail 200
 verdant instance list-content <id> | set-content-enabled <cid> --enabled false | remove-content <cid>
 verdant instance switch-content <cid> <version-id> | update-content <cid>
@@ -297,69 +315,74 @@ verdant skin capes list | set <cape-id> | hide
 verdant browse search --provider modrinth --query sodium --mc-version 1.21.1 --loader fabric
 verdant content search --provider curseforge --query jei
 verdant account microsoft-login [--method auto|browser|device] [--no-browser] [--wait]
-verdant bench --rounds 3 --size-mb 16     # RSS до/после + пропускная способность распаковки/хеширования
-verdant rpc                                # JSON-lines RPC на stdin/stdout
+verdant bench --rounds 3 --size-mb 16     # RSS before/after and unpack/hash throughput
+verdant rpc                                # JSON-lines RPC over stdin/stdout
 ```
 
-`verdant dev fixture-server --port 18765` поднимает локальный сервер с
-детерминированным «фейковым Minecraft 1.21.1 + Fabric» — для офлайн-демо без
-реальных сервисов. Переменные для подключения: `VERDANT_MOJANG_MANIFEST_URL`,
-`VERDANT_FABRIC_META_URL`, `VERDANT_RESOURCES_BASE_URL`,
-`VERDANT_MODRINTH_BASE_URL`. Если указать `VERDANT_FIXTURE_CLIENT_JAR` на jar,
-собранный из `crates/cli/fixtures/Main.java`, лаунчер запустит настоящий процесс
-`java` с реальной командной строкой.
+`verdant dev fixture-server --port 18765` starts a local server with a deterministic
+"fake Minecraft 1.21.1 + Fabric" setup for offline demos without real services.
+Connection variables: `VERDANT_MOJANG_MANIFEST_URL`, `VERDANT_FABRIC_META_URL`,
+`VERDANT_RESOURCES_BASE_URL`, and `VERDANT_MODRINTH_BASE_URL`. If
+`VERDANT_FIXTURE_CLIENT_JAR` points to a jar built from
+`crates/cli/fixtures/Main.java`, the launcher starts a real `java` process with a real
+command line.
 
-## Архитектурные компромиссы
+## Architecture trade-offs
 
-- **Tauri + WebView, а не нативный GUI.** Основную память в простое потребляет
-  WebView2 (Chromium), а не Rust. Это цена плавного UI и точной эстетики; Rust
-  держится в ~15–30 МБ RSS, а всё дерево WebView2 — ~164 МБ private / ~394 МБ
-  working set (см. `docs/self-check.md`). Фоновые сервисы WebView2 отключены
-  флагами (`--disable-background-networking`, `--disable-component-update`,
-  `--disable-sync`, `--disable-domain-reliability`,
-  `--disable-client-side-phishing-detection`, `--no-first-run`, урезанные
-  disk/media-кэши) с сохранением `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`
-  (через него передаётся `--remote-debugging-port`). Вариант B (Slint/Iced) дал
-  бы меньше памяти, но резко увеличил бы стоимость 3D-превью, анимаций и
-  доступности.
-- **Ремонт вместо «переустановить с нуля».** Маркер готовности (`ready.json`) и
-  существование файлов дают быстрый путь без сети; кнопка **Repair files**
-  (`instance repair` / `repair_instance`) игнорирует маркер и перепроверяет
-  SHA-1/SHA-512 каждого файла, докачивая отсутствующие и перезаписывая
-  повреждённые. CAS-блоб перед повторным использованием проверяется по
-  SHA-512: если файл инстанса был повреждён на месте (hardlink), блоб
-  заменяется, а не раздаётся дальше.
-- **Надёжное завершение сессии.** `play_sessions` закрывается только если
-  сессия ещё открыта (время начисляется ровно один раз). При старте лаунчер
-  закрывает «осиротевшие» сессии (лаунчер убили), беря mtime лога запуска в
-  пределах `[started_at, now]`, с `exit_code = NULL`, и засчитывает время до
-  этой точки. Вывод процесса засчитывается, даже если внучатый процесс держит
-  stdout/stderr-пайпы (ожидание ограничено 5 секундами).
-- **Solid без тяжёлых библиотек.** Нет virtual DOM, UI-китов, анимационных
-  библиотек и Three.js; виртуализация, тосты, модалки, контекстные меню — свои.
-- **SQLite через один поток.** Проще и предсказуемее пула; все операции быстрые.
-- **CAS + hardlink для неизменяемых артефактов.** Файлы, которые может менять
-  игрок (конфиги, сохранения), остаются обычными файлами инстанса.
-- **Forge/NeoForge через официальный headless installer.** Надёжнее ручной
-  реализации сотен процессоров установки; installer запускается в изолированной
-  папке инстанса под воркером, отмена убивает процесс.
-- **CurseForge manual downloads — первоклассный сценарий.** Файлы с запретом
-  сторонней загрузки не скачиваются в обход правил; UI показывает ссылку и
-  инструкцию, остальная сборка ставится.
-- **Microsoft OAuth.** Браузерный вход использует PKCE и временный loopback; CLI ждёт его завершения. `--method device --wait` выполняет вход по коду, без `--wait` команда только запрашивает код.
-- **Скины и плащи — только подтверждённые операции.** Загрузка скина идёт `POST /minecraft/profile/skins` (Mojang отклоняет `PUT` с 405), активный скин и плащ проверяются в профиле из ответа. Применение выполняется фоновым job'ом: кнопка в UI ждёт реального ответа сервиса, ошибка не маскируется оптимистичным тостом, а сбой WebGL-превью не блокирует загрузку на аккаунт.
-- **Кольцевой буфер логов 5000 строк** на инстанс вместо неограниченного роста.
+- **Tauri + WebView rather than a native GUI.** Most idle memory is used by WebView2
+  (Chromium), not Rust. That is the cost of a smooth UI and precise visuals; Rust stays
+  around ~15–30 MB RSS, while the entire WebView2 tree is ~164 MB private / ~394 MB
+  working set (see `docs/self-check.md`). Background WebView2 services are disabled with
+  flags (`--disable-background-networking`, `--disable-component-update`, `--disable-sync`,
+  `--disable-domain-reliability`, `--disable-client-side-phishing-detection`,
+  `--no-first-run`, reduced disk/media caches) while preserving
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (used to pass `--remote-debugging-port`).
+  Option B (Slint/Iced) would use less memory but make 3D previews, animations, and
+  accessibility much harder.
+- **Repair instead of reinstall from scratch.** A readiness marker (`ready.json`) and
+  existing files provide a fast path without network; the **Repair files** button
+  (`instance repair` / `repair_instance`) ignores the marker and rechecks SHA-1/SHA-512
+  for every file, downloading missing ones and overwriting corrupt ones. A CAS blob is
+  checked by SHA-512 before reuse: if the instance file was corrupted in place
+  (hardlink), the blob is replaced rather than shared further.
+- **Reliable session finalization.** `play_sessions` is closed only when the session is
+  still open (time is counted exactly once). At startup, the launcher closes orphaned
+  sessions (if the launcher was killed) using the launch log's mtime within
+  `[started_at, now]`, with `exit_code = NULL`, and credits time up to that point.
+  Process output is still collected even if a grandchild keeps stdout/stderr pipes open
+  (waiting is capped at 5 seconds).
+- **Solid without heavy libraries.** No virtual DOM, UI kits, animation libraries, or
+  Three.js; virtualization, toasts, modals, and context menus are built in-house.
+- **SQLite through a single thread.** Simpler and more predictable than a pool; all
+  operations are fast.
+- **CAS + hardlink for immutable artifacts.** Files the player can modify (configs,
+  saves) remain regular instance files.
+- **Forge/NeoForge through the official headless installer.** More reliable than manually
+  implementing hundreds of installer processors; the installer runs in an isolated
+  instance folder under a worker, and cancellation kills the process.
+- **CurseForge manual downloads are a first-class flow.** Files that disallow
+  third-party downloads are never downloaded around the rules; the UI shows a link and
+  instructions while the rest of the pack installs.
+- **Microsoft OAuth.** Browser sign-in uses PKCE and a temporary loopback server; the CLI
+  waits for it to finish. `--method device --wait` completes code sign-in; without
+  `--wait` the command only requests the code.
+- **Skins and capes are confirmed operations only.** Skin upload uses
+  `POST /minecraft/profile/skins` (Mojang rejects `PUT` with 405); the active skin and
+  cape are verified in the response profile. Applying runs as a background job: the UI
+  button waits for the real service response, errors are not masked by an optimistic
+  toast, and a WebGL preview failure does not block uploading to the account.
+- **A 5000-line log ring buffer** per instance instead of unbounded growth.
 
-## Скриншоты
+## Screenshots
 
-Сняты из реального Tauri-окна (WebView2) с живым бэкендом через
+Captured from the real Tauri window (WebView2) with the live backend via
 `scripts/cdp_shot.py`:
 
-| Library | Wardrobe (WebGL2, реальный PNG-скин) |
+| Library | Wardrobe (WebGL2, real PNG skin) |
 |---|---|
 | ![Library](docs/screenshots/library.png) | ![Wardrobe](docs/screenshots/wardrobe.png) |
 
-| Logs: запущенный Fabric 1.21.1 | Browse: живой поиск Modrinth |
+| Logs: running Fabric 1.21.1 | Browse: live Modrinth search |
 |---|---|
 | ![Logs](docs/screenshots/logs.png) | ![Browse](docs/screenshots/browse.png) |
 
@@ -371,7 +394,7 @@ verdant rpc                                # JSON-lines RPC на stdin/stdout
 |---|
 | ![Repair](docs/screenshots/repair.png) |
 
-## Самопроверка
+## Self-check
 
 ```bash
 cargo fmt --all -- --check
@@ -381,8 +404,8 @@ cargo test --workspace --all-targets
 cd ui && npm run typecheck && npm run build && npm test && npm run lint
 ```
 
-Результаты, замеры и известные ограничения — в [docs/self-check.md](docs/self-check.md).
+Results, measurements, and known limitations: [docs/self-check.md](docs/self-check.md).
 
-## Лицензия
+## License
 
-MIT. См. [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
