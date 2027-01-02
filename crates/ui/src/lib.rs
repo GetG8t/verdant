@@ -111,7 +111,8 @@ fn tune_webview2_background_cost() {
         --disable-sync --no-first-run --disable-domain-reliability \
         --disable-client-side-phishing-detection --disk-cache-size=1 --media-cache-size=1 \
         --renderer-process-limit=1 --process-per-site --disable-extensions \
-        --js-flags=--max-old-space-size=128";
+        --disable-back-forward-cache \
+        --js-flags=--max-old-space-size=96";
     let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
     if existing.contains("--disable-background-networking") {
         return;
@@ -201,6 +202,7 @@ pub fn run() {
             commands::switch_content_version,
             commands::update_content,
             commands::install_modrinth_project,
+            commands::install_local_content,
             commands::install_pack_zip,
             commands::install_curseforge_file,
             commands::search_modrinth,

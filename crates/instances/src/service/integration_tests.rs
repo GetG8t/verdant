@@ -1359,7 +1359,7 @@ async fn list_screenshots_collects_and_filters_game_captures() {
 }
 
 #[tokio::test]
-async fn bundled_switch_client_id_enables_immediate_sign_in() {
+async fn bundled_client_id_enables_immediate_sign_in() {
     let dir = tempfile::tempdir().unwrap();
     let service = LauncherService::new(
         Paths::from_root(dir.path()),
@@ -1373,7 +1373,7 @@ async fn bundled_switch_client_id_enables_immediate_sign_in() {
     assert!(config.microsoft_client_configured);
     assert_eq!(
         config.microsoft_client_id.as_deref(),
-        Some(verdant_providers::auth::SWITCH_CLIENT_ID)
+        Some(helpers::BUNDLED_MICROSOFT_CLIENT_ID)
     );
     assert_eq!(config.microsoft_client_source.as_deref(), Some("bundled"));
     assert!(!config.microsoft_browser_supported);

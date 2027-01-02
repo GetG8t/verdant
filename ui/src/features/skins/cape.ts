@@ -1,7 +1,7 @@
 /**
  * Procedural demo capes (64x32 RGBA) for mock mode and the mock catalog.
- * Layout follows the standard cape atlas: back face at (12..22, 1..17),
- * front face at (1..11, 1..17).
+ * Layout follows the standard cape atlas: outside face at (1..11, 1..17),
+ * inside face at (12..22, 1..17).
  */
 import { Canvas, type RGB } from './demo-skin';
 
@@ -112,7 +112,7 @@ export async function capeIconDataUrl(bytes: Uint8Array): Promise<string | null>
     if (!ctx) return null;
     ctx.imageSmoothingEnabled = false;
     if (bitmap.width >= 64 && bitmap.height >= 32) {
-      ctx.drawImage(bitmap, 12, 1, 10, 16, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 1, 1, 10, 16, 0, 0, canvas.width, canvas.height);
     } else {
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     }

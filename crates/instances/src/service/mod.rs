@@ -210,7 +210,7 @@ impl LauncherService {
             && saved_client_id.is_none()
             && config.bundled_microsoft_client_id
         {
-            Some(verdant_providers::auth::SWITCH_CLIENT_ID.to_string())
+            Some(helpers::BUNDLED_MICROSOFT_CLIENT_ID.to_string())
         } else {
             None
         };

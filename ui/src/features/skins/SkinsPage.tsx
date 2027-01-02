@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, 
 import Icon from '../../components/Icon';
 import { Badge, Banner, Button, EmptyState, IconButton, Modal, Segmented, TextInput, Toggle } from '../../components/ui';
 import { useApp } from '../../lib/app';
+import { rememberSkinForAccount } from '../../lib/accountAvatars';
 import { errorMessage } from '../../lib/bridge';
 import { canApplySkins, formatRelativeTime, isJobActive } from '../../lib/format';
 import { bytesToBase64 } from '../../lib/png';
@@ -285,9 +286,11 @@ const SkinsPage: Component = () => {
     if (!rec) return;
     if (!skinPermission().ok || applying()) return;
     try {
-      const job = await app.bridge.apply_skin(rec.id, effectiveVariant(), skinPermission().account?.id ?? null);
+      const accountId = skinPermission().account?.id ?? null;
+      const job = await app.bridge.apply_skin(rec.id, effectiveVariant(), accountId);
       ws.trackJob(job);
       setApplyJobId(job.id);
+      if (accountId) rememberSkinForAccount(accountId, rec.id);
     } catch (err) {
       toast.error('Could not apply skin', errorMessage(err));
     }

@@ -57,13 +57,18 @@ const ScreenshotTile: Component<{
     } else {
       observer = new IntersectionObserver(
         (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
-            observer?.disconnect();
-            observer = null;
-            void load();
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              if (!preview() && !failed()) void load();
+            } else if (preview()) {
+              // Release decoded thumbnails for tiles far outside the viewport.
+              setPreview(null);
+              setFullSize(false);
+              setFailed(false);
+            }
           }
         },
-        { rootMargin: '260px' },
+        { rootMargin: '300px' },
       );
       observer.observe(tileRef);
     }

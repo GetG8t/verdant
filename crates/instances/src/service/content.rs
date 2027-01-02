@@ -56,7 +56,158 @@ impl ContentCtx<'_> {
     }
 }
 
+fn local_content_kind(path: &Path) -> Result<ContentKind> {
+    let lower = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if lower.ends_with(".jar") {
+        return Ok(ContentKind::Mod);
+    }
+    if lower.ends_with(".zip") {
+        let file = std::fs::File::open(path)?;
+        let mut zip = zip::ZipArchive::new(file)?;
+        let mut pack_mcmeta = false;
+        let mut shaders = false;
+        let mut mod_marker = false;
+        for index in 0..zip.len() {
+            let name = zip
+                .by_index(index)?
+                .name()
+                .replace('\\', "/")
+                .to_ascii_lowercase();
+            if name == "pack.mcmeta" {
+                pack_mcmeta = true;
+            }
+            if name.starts_with("shaders/") || name.starts_with("shader/") {
+                shaders = true;
+            }
+            if name.ends_with("fabric.mod.json")
+                || name.ends_with("quilt.mod.json")
+                || name.ends_with("mods.toml")
+            {
+                mod_marker = true;
+            }
+        }
+        if shaders {
+            return Ok(ContentKind::Shader);
+        }
+        if pack_mcmeta {
+            return Ok(ContentKind::ResourcePack);
+        }
+        if mod_marker {
+            return Ok(ContentKind::Mod);
+        }
+        return Err(Error::invalid(
+            "could not identify this zip as a resource pack, shader pack or mod",
+        ));
+    }
+    Err(Error::invalid(
+        "only .jar, .zip and .mrpack files can be installed into an instance",
+    ))
+}
+
 impl LauncherService {
+    // ------------------------------------------------------------------
+    // Local content files (drag & drop)
+    // ------------------------------------------------------------------
+
+    /// Installs a dropped `.jar` / `.zip` into an existing instance, or
+    /// forwards a pack archive to the regular pack installer. The file type is
+    /// detected from its extension and archive contents so the UI does not have
+    /// to guess whether something is a mod, resource pack or shader pack.
+    pub async fn install_local_content(
+        &self,
+        instance_id: &str,
+        source: &Path,
+        kind_hint: Option<ContentKind>,
+        cancel: &CancellationToken,
+    ) -> Result<InstallOutcome> {
+        let inst = self.store.get_instance(instance_id).await?;
+        let metadata = tokio::fs::metadata(source)
+            .await
+            .map_err(|err| Error::invalid(format!("cannot read dropped file: {err}")))?;
+        if !metadata.is_file() {
+            return Err(Error::invalid("drop a file, not a folder"));
+        }
+        if metadata.len() == 0 || metadata.len() > 1024 * 1024 * 1024 {
+            return Err(Error::invalid("dropped file is empty or larger than 1 GiB"));
+        }
+        let lower = source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let is_pack = lower.ends_with(".mrpack")
+            || (lower.ends_with(".zip") && read_pack_descriptor(source).is_ok());
+        if is_pack {
+            return self.install_pack_zip(instance_id, source, cancel).await;
+        }
+        let kind = match kind_hint {
+            Some(kind @ (ContentKind::Mod | ContentKind::ResourcePack | ContentKind::Shader)) => {
+                kind
+            }
+            _ => local_content_kind(source)?,
+        };
+        if kind == ContentKind::Mod && inst.loader == verdant_core::model::Loader::Vanilla {
+            return Err(Error::invalid(
+                "mods require a mod loader (Fabric, Quilt, Forge or NeoForge); this instance is Vanilla",
+            ));
+        }
+        let filename = sanitize_basename(
+            source
+                .file_name()
+                .and_then(|name| name.to_str())
+                .ok_or_else(|| Error::invalid("dropped file has no usable name"))?,
+        )?;
+        let folder = target_folder(kind)?;
+        let rel = format!("{folder}/{filename}");
+        let game_dir = self.paths.game_dir(instance_id);
+        let destination = verdant_core::path_guard::safe_join(&game_dir, &rel)?;
+        let disabled = disabled_path(&destination);
+        let source_for_copy = source.to_path_buf();
+        let destination_for_copy = destination.clone();
+        tokio::task::spawn_blocking(move || -> Result<()> {
+            if let Some(parent) = destination_for_copy.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            if destination_for_copy.exists() {
+                make_tree_writable(&destination_for_copy)?;
+            }
+            if disabled.exists() {
+                make_tree_writable(&disabled)?;
+                let _ = std::fs::remove_file(&disabled);
+            }
+            std::fs::copy(&source_for_copy, &destination_for_copy)?;
+            Ok(())
+        })
+        .await
+        .map_err(|err| Error::other(format!("content copy task failed: {err}")))??;
+        let name = Path::new(&filename)
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or(&filename)
+            .to_string();
+        let record = ContentRecord {
+            id: format!("local:{}:{rel}", inst.id),
+            instance_id: inst.id.clone(),
+            provider: Provider::Local,
+            project_id: String::new(),
+            version_id: "local".into(),
+            name,
+            filename,
+            kind,
+            enabled: true,
+            installed_at: now_millis(),
+            meta: json!({"relative_path": rel, "local": true}),
+        };
+        self.store.upsert_content(&record).await?;
+        let mut outcome = InstallOutcome::default();
+        outcome.installed.push(record);
+        Ok(outcome)
+    }
+
     // ------------------------------------------------------------------
     // Direct Modrinth install (with dependency resolution)
     // ------------------------------------------------------------------

@@ -88,6 +88,7 @@ export interface Bridge {
   update_content(id: string): Promise<JobSnapshot>;
   install_modrinth_project(instanceId: string, projectId: string, kind: string, versionId?: string | null): Promise<JobSnapshot>;
   install_curseforge_file?(instanceId: string, projectId: string, fileId: string): Promise<JobSnapshot>;
+  install_local_content(instanceId: string, path: string, kind?: string | null): Promise<JobSnapshot>;
   install_pack_zip(instanceId: string, zipPath: string): Promise<JobSnapshot>;
   install_modrinth_modpack(projectId: string, versionId: string | null, title: string): Promise<JobSnapshot>;
   install_curseforge_modpack(modId: string, fileId: string | null, title: string): Promise<JobSnapshot>;

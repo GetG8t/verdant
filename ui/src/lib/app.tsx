@@ -56,15 +56,23 @@ export function createHashRouter(): { route: Accessor<string>; navigate: (to: st
   const onHash = () => setRoute(read());
   onMount(() => {
     window.addEventListener('hashchange', onHash);
-    onCleanup(() => window.removeEventListener('hashchange', onHash));
+    window.addEventListener('popstate', onHash);
+    onCleanup(() => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('popstate', onHash);
+    });
   });
   const navigate = (to: string) => {
     if (typeof window === 'undefined') {
       setRoute(to);
       return;
     }
-    if (read() === to) return;
-    window.location.hash = to.startsWith('#') ? to : `#${to}`;
+    const target = to.startsWith('#') ? to : `#${to}`;
+    if (read() === target.replace(/^#/, '')) return;
+    // pushState keeps the hash URL without letting the browser perform native
+    // fragment scrolling, which moves the launcher viewport on tab changes.
+    window.history.pushState(null, '', target);
+    setRoute(target.replace(/^#/, ''));
   };
   return { route, navigate };
 }

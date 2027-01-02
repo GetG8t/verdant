@@ -25,9 +25,9 @@ pub struct ServiceConfig {
     pub skin_api_base_url: Option<String>,
     pub resources_base_url: Option<String>,
     pub microsoft_client_id: Option<String>,
-    /// Fall back to the bundled public Nintendo Switch client id when neither
-    /// the environment nor saved settings provide a Microsoft client id.
-    /// Enabled by `from_env()` so release installers can sign in immediately.
+    /// Fall back to the bundled Microsoft app client id when neither the
+    /// environment nor saved settings provide a Microsoft client id. Enabled
+    /// by `from_env()` so release installers can sign in immediately.
     pub bundled_microsoft_client_id: bool,
     /// Base URL for the Microsoft/Xbox/Minecraft Services chain. Unset uses
     /// the official endpoints; tests point it at a mock server.
@@ -43,13 +43,30 @@ pub struct ServiceConfig {
     pub keyring_service: Option<String>,
 }
 
+/// Public Microsoft Entra application id used for Microsoft sign-in by
+/// default. This is a public OAuth client id, not a secret.
+pub const BUNDLED_MICROSOFT_CLIENT_ID: &str = "00000000441cc96b";
+
+/// Optional CurseForge API key embedded at build time. It comes from the
+/// `VERDANT_CURSEFORGE_API_KEY` build environment variable so the secret never
+/// has to be stored in the repository. A runtime `CURSEFORGE_API_KEY` or
+/// `CF_API_KEY` still takes precedence when present.
+pub const BUNDLED_CURSEFORGE_API_KEY: Option<&str> = option_env!("VERDANT_CURSEFORGE_API_KEY");
+
 impl ServiceConfig {
-    /// Configuration is read from environment variables. No secrets are
-    /// compiled into the binary. Saved credentials entered in the UI are
-    /// layered underneath environment variables when `from_env` is used.
+    /// Configuration is read from environment variables. Release builds may
+    /// embed a CurseForge key and the public Microsoft client id so users can
+    /// sign in and browse CurseForge without any setup.
     pub fn from_env() -> Self {
         let env_nonempty = |key: &str| std::env::var(key).ok().filter(|v| !v.trim().is_empty());
-        let cf_key = env_nonempty("CURSEFORGE_API_KEY").or_else(|| env_nonempty("CF_API_KEY"));
+        let cf_key = env_nonempty("CURSEFORGE_API_KEY")
+            .or_else(|| env_nonempty("CF_API_KEY"))
+            .or_else(|| {
+                BUNDLED_CURSEFORGE_API_KEY
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+            });
         let curseforge = cf_key.map(|api_key| CurseForgeConfig {
             api_key,
             base_url: env_nonempty("CURSEFORGE_BASE_URL")
@@ -70,7 +87,7 @@ impl ServiceConfig {
                 .or_else(|| env_nonempty("MICROSOFT_CLIENT_ID")),
             bundled_microsoft_client_id: true,
             microsoft_auth_base: env_nonempty("VERDANT_MS_AUTH_BASE"),
-            load_saved_credentials: true,
+            load_saved_credentials: false,
             keyring_service: None,
         }
     }

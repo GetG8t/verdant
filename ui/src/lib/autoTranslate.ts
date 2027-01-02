@@ -1,5 +1,6 @@
 import type { Locale } from './i18n';
 import { AUTO_TRANSLATIONS } from './auto-i18n';
+import { AUTO_TRANSLATION_OVERRIDES } from './auto-i18n-overrides';
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'INPUT']);
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
@@ -34,7 +35,18 @@ export function createDomTranslator() {
   const attrOriginals = new WeakMap<Element, Record<string, string>>();
   let applying = false;
 
-  const dict = (): Dict => AUTO_TRANSLATIONS[locale as 'ru' | 'es' | 'zh'] ?? {};
+  const merged = new Map<Locale, Dict>();
+  const dict = (): Dict => {
+    const key = locale as 'ru' | 'es' | 'zh';
+    const cached = merged.get(locale);
+    if (cached) return cached;
+    const table = {
+      ...(AUTO_TRANSLATIONS[key] ?? {}),
+      ...(AUTO_TRANSLATION_OVERRIDES[locale] ?? {}),
+    };
+    merged.set(locale, table);
+    return table;
+  };
 
   function processText(node: Text) {
     if (isSkipped(node)) return;

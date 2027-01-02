@@ -27,14 +27,18 @@ Windows x64 builds are available in [Releases](https://github.com/GetG8t/verdant
 
 | File | Description |
 |---|---|
-| `Verdant_0.3.0_x64-setup.exe` | Installer (NSIS, English and Russian). Recommended |
-| `Verdant_0.3.0_x64_portable.zip` | Portable build: extract and run `verdant-ui.exe` |
+| `Verdant_0.3.1_x64-setup.exe` | Installer (NSIS, English and Russian). Recommended |
+| `Verdant_0.3.1_x64_portable.zip` | Portable build: extract and run `verdant-ui.exe` |
 
+> **CurseForge works right after installation**: release builds include a bundled
+> CurseForge API key, so catalog search, version lists, mods and modpacks work without
+> any setup. A runtime `CURSEFORGE_API_KEY` overrides the bundled key if needed.
+>
 > **Microsoft sign-in works right after installation**: the build includes a public
 > Nintendo Switch client ID (`00000000441cc96b`). On the Accounts screen, click
 > "Sign in with Microsoft" and complete Device Code sign-in. Microsoft will show
-> "Minecraft for Nintendo Switch" — this is expected. For browser sign-in, you can
-> provide your own Azure Client ID in Settings → Integrations.
+> "Minecraft for Nintendo Switch" — this is expected. For browser sign-in, set your own
+> Azure Client ID through `VERDANT_MS_CLIENT_ID` before starting Verdant.
 
 Requires Windows 10/11 x64 with WebView2 Runtime (included in Windows 11).
 
@@ -60,6 +64,9 @@ Methodology and raw numbers: [docs/benchmarks.md](docs/benchmarks.md).
   Minecraft version and loader, install, repair, clone, import/export, and set avatars.
 - **Local content and instance folder**: mods, resource packs, and shaders added
   manually are shown in the content list; the Open folder button opens the instance folder.
+- **Content tabs**: installed mods, resource packs, and shaders are separated into
+  category tabs with counts, search, and per-category downloads. Drop `.jar`, `.zip`,
+  or `.mrpack` files directly onto an instance's Content tab to install them there.
 - **Version switching**: switch Modrinth and CurseForge content versions directly from
   the installed content list.
 - **Content catalog**: search and install mods, modpacks, resource packs, and shaders
@@ -68,7 +75,8 @@ Methodology and raw numbers: [docs/benchmarks.md](docs/benchmarks.md).
   Microsoft/Xbox sign-in, offline profiles, live logs, crash reports, and playtime.
 - **Wardrobe**: skin import, WebGL2 3D preview, Classic/Slim models, capes, applying to
   an account, colored tags with tag search, and drag-to-reorder cards. You can also drop
-  a skin `.png` directly into the launcher window.
+  a skin `.png` directly into the launcher window. Account cards support custom avatars
+  and otherwise fall back to the last skin applied to that account.
 - **Screenshots**: a shared gallery and per-instance galleries, captions with name and
   timestamp, and file/thumbnail deletion.
 - **Instance sharing**: export an instance as a single `.zip` (settings, mods, configs,
@@ -86,9 +94,10 @@ Methodology and raw numbers: [docs/benchmarks.md](docs/benchmarks.md).
   CurseForge, GDLauncher, and the official Minecraft Launcher from **Library** and
   **Skins**, then import selected instances or skins without touching the original launcher.
 - **Themes**: built-in Forest, Ocean, Ember, and Orchid palettes plus installable custom
-  ZIP themes. See [docs/THEMES.md](docs/THEMES.md) for the theme format and an example.
+  ZIP themes. The top-bar theme button opens the full theme menu. In the Russian locale
+  Orchid is called «Зубик». See [docs/THEMES.md](docs/THEMES.md) for the theme format.
 - **Languages**: English, Russian, Spanish, and Simplified Chinese, with automatic system
-  language detection in **Settings → Language**.
+  language detection and a launcher-styled language dropdown in **Settings → Language**.
 - **Report a bug**: send a problem description from **Settings → Report a bug**, optionally
   attaching the latest launcher or instance log with secrets redacted.
 - **Performance**: ambient New Year effects and idle work were optimized so the launcher
@@ -126,7 +135,7 @@ More details: [docs/architecture.md](docs/architecture.md) and
 ## Requirements
 
 - Rust **stable ≥ 1.85** (built with 1.101).
-- Node.js **≥ 20** and npm (Vite 7 / Solid 1.9).
+- Node.js **≥ 20** and npm (Vite 6 / Solid 1.9).
 - Windows: WebView2 Runtime and a C++ or GNU toolchain (see below).
 - Linux: `webkit2gtk-4.1`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` (for Tauri v2).
 - macOS: Xcode Command Line Tools.
@@ -177,8 +186,8 @@ configuration does not produce an installer build by default; use the portable b
 - **Browse → Modpacks → Install**: Verdant downloads the pack from Modrinth or
   CurseForge and creates a separate instance with the Minecraft version and loader from
   the pack manifest. Open **Details** for a specific version. When finished, click
-  **Open instance**. CurseForge requires an API key; if the author disallows automatic
-  downloads, Verdant shows a link and instructions.
+  **Open instance**. Release builds include the CurseForge key; if an author disallows
+  automatic downloads, Verdant shows a link and instructions.
 - **Browse → Preview**: clicking a mod, modpack, resource pack, or shader row opens a
   project card with a short description, image gallery, and version selection.
 - **Background jobs**: the arrow collapses the panel even during installation.
@@ -228,78 +237,53 @@ To debug the real WebView, start `verdant-ui.exe` with
 
 ## Configuration
 
-All configuration is via environment variables or `VERDANT_HOME`; there are no secrets in
-the code. Integration credentials can also be managed in the UI: **Settings →
-Integrations** stores, tests, and clears them. Environment variables take precedence: if
-one is set, the value saved in the UI is ignored (the field shows its source). Keys and
-tokens never appear in logs.
+Most configuration is via environment variables or `VERDANT_HOME`. Release builds ship
+with built-in CurseForge credentials and the public Nintendo Switch Microsoft client ID,
+so catalog search and sign-in work immediately. **Settings → Integrations** is a
+read-only status panel; credentials are not edited in the UI. Environment variables
+override the bundled values. Keys and tokens never appear in logs.
 
 | Variable | Purpose |
 |---|---|
 | `VERDANT_HOME` | Launcher data directory (default: `%LOCALAPPDATA%\Verdant\Verdant Launcher` / `~/.local/share/verdant-launcher` / `~/Library/Application Support/dev.Verdant.Verdant Launcher`) |
-| `CURSEFORGE_API_KEY` (or `CF_API_KEY`) | CurseForge API key (environment takes precedence over the UI). Without a key, the CurseForge catalog shows "Key missing"; everything else still works. For packs that disallow third-party downloads, the UI still offers manual download |
+| `CURSEFORGE_API_KEY` (or `CF_API_KEY`) | Optional CurseForge API key override. Release builds already include a bundled key; local builds without one show "Key missing" in the CurseForge catalog. Author-disallowed files still use manual download |
 | `CURSEFORGE_BASE_URL` | Alternative CurseForge API proxy/base URL (default `https://api.curseforge.com/v1`) |
-| `VERDANT_MS_CLIENT_ID` | Custom public Azure application Client ID for Microsoft/Xbox sign-in (takes precedence over the UI value and the built-in Nintendo Switch ID) |
+| `VERDANT_MS_CLIENT_ID` | Optional public Azure application Client ID override for Microsoft/Xbox sign-in (takes precedence over the bundled Nintendo Switch ID) |
 | `VERDANT_MODRINTH_BASE_URL`, `VERDANT_MOJANG_MANIFEST_URL`, `VERDANT_FABRIC_META_URL`, `VERDANT_QUILT_META_URL`, `VERDANT_RESOURCES_BASE_URL`, `VERDANT_ADOPTIUM_BASE_URL`, `VERDANT_SKIN_API_BASE_URL` | Base URL overrides (used by tests and corporate proxies) |
 | `RUST_LOG` | Rust log level (default `warn`) |
 
-### CurseForge API key
+### CurseForge
 
-1. Open <https://console.curseforge.com> → **API Keys** → create a key.
-2. **Settings → Integrations → CurseForge API key** → paste the key → **Save key**.
-   The **Test connection** button validates the key (leave the field empty to test the
-   already saved key); **Clear** removes it.
-3. The key is stored in the OS keyring rather than SQLite: service
-   `dev.verdant.launcher`, entry `integration.curseforge_api_key` (in Windows Credential
-   Manager the target is `integration.curseforge_api_key.dev.verdant.launcher`).
+Release builds embed a CurseForge API key at compile time and require no setup. The key
+is supplied through the `VERDANT_CURSEFORGE_API_KEY` build environment variable and is
+not stored in the repository. To use your own key, set `CURSEFORGE_API_KEY` or
+`CF_API_KEY` before starting Verdant; it overrides the bundled key. Files that disallow
+third-party downloads are never fetched around the author's setting and appear in the
+manual-download flow instead.
 
-Alternatively, use `CURSEFORGE_API_KEY` / `CF_API_KEY` (it takes precedence and is not
-copied to the keyring).
+### Microsoft / Xbox
 
-### Microsoft / Xbox (Azure App Registration)
+Release builds include the public Nintendo Switch client ID (`00000000441cc96b`), so
+Microsoft sign-in works right after installation through Device Code. Microsoft displays
+"Minecraft for Nintendo Switch" — this is normal. The bundled ID supports Device Code
+only.
 
-The release build already has a public Nintendo Switch client ID enabled
-(`00000000441cc96b`), so Microsoft sign-in works right after installation through Device
-Code. Microsoft displays "Minecraft for Nintendo Switch" — this is normal. For browser
-sign-in (Authorization Code + PKCE), register your own Entra ID public application; no
-client secret is needed.
+For browser sign-in (Authorization Code + PKCE) or a production Azure app:
 
 1. <https://portal.azure.com> → **Microsoft Entra ID** → **App registrations** →
    **New registration**. Supported account types: "Accounts in any organizational
    directory and personal Microsoft accounts".
 2. **Authentication** → **Add a platform** → **Mobile and desktop applications** → add
-   `http://localhost` for browser sign-in. Verdant listens only on `127.0.0.1` using a
-   free port. For device-code sign-in, set **Allow public client flows** = **Yes**.
+   `http://localhost`. Verdant listens only on `127.0.0.1` using a free port. For
+   device-code sign-in, set **Allow public client flows** = **Yes**.
 3. Copy the **Application (client) ID** (a public GUID).
-4. **Settings → Integrations → Azure application (client) ID** → paste it →
-   **Save client id** → **Test with Microsoft** (requests a device code and verifies
-   that the application accepts the flow; it does not sign in).
-5. **Accounts → Sign in with Microsoft → Continue in your browser** opens the system
-   browser (Authorization Code + PKCE S256). **Use a one-time code** shows a code for
-   the Microsoft page; this mode does not need a redirect URI. In either case, sign in
-   with an account that owns Minecraft: Java Edition.
+4. Start Verdant with `VERDANT_MS_CLIENT_ID=<client-id>` (or `MICROSOFT_CLIENT_ID`).
+5. **Accounts → Sign in with Microsoft** then offers **Continue in your browser**
+   (Authorization Code + PKCE S256) and **Use a one-time code**.
 
-The built-in Nintendo Switch Client ID supports only Device Code through legacy Live
-Connect with the `service::user.auth.xboxlive.com::MBI_SSL` scope. You can override it
-with your own Entra Client ID in Settings or via `VERDANT_MS_CLIENT_ID`; clearing the
-saved ID returns the launcher to the built-in option.
-
-After signing in, change your skin and cape in **Wardrobe**: **Apply to account** uploads
-the PNG via `POST /minecraft/profile/skins` (multipart `variant` + `file`) and reports
-success only after Mojang confirms it (the active skin must appear in the response
-profile). The cape list comes from `GET /minecraft/profile`, and saving uses
-`PUT/DELETE /minecraft/profile/capes/active`. Restart an already running game to see the
-new skin.
-
-In the wardrobe, skins can be renamed, each card has a head preview, and the
-**Classic/Slim** switch saves the selected model for that skin. The **Run** button plays
-a walking animation in the 3D preview; auto-rotation is disabled.
-
-The Client ID is a public identifier stored in the SQLite `settings` table (key
-`microsoft_client_id`). Microsoft refresh tokens, access tokens, and the CurseForge key
-never go into SQLite: the refresh token is stored only in the OS keyring (Windows
-Credential Manager / macOS Keychain / Secret Service). The generic `set_setting` command
-rejects credential keys (`integration.*`, `microsoft_client_id`).
+The client ID is a public identifier. Microsoft refresh tokens and access tokens are
+stored only in the OS keyring (Windows Credential Manager / macOS Keychain / Secret
+Service), never in SQLite. The generic `set_setting` command rejects credential keys.
 
 ## CLI (headless)
 

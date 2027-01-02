@@ -1,6 +1,7 @@
 import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, lazy, onCleanup, onMount, type Component } from 'solid-js';
 import Icon, { type IconName } from './components/Icon';
-import { Avatar, Badge, Button, EmptyState, IconButton, Modal, ProgressBar, Spinner, closeAllMenus } from './components/ui';
+import AccountAvatar from './components/AccountAvatar';
+import { Badge, Button, EmptyState, IconButton, Modal, ProgressBar, Spinner, closeAllMenus } from './components/ui';
 import { errorMessage, getBridge, isTauriRuntime, unwrapJobEvent, type Bridge } from './lib/bridge';
 import { AppContext, createHashRouter, parseRoute, type AppApi } from './lib/app';
 import { dismissToast, toast, toasts } from './lib/toast';
@@ -112,7 +113,9 @@ const App: Component = () => {
   const [paletteOpen, setPaletteOpen] = createSignal(false);
   const [paletteQuery, setPaletteQuery] = createSignal('');
   const [trayOpen, setTrayOpen] = createSignal(false);
+  const [themeMenuOpen, setThemeMenuOpen] = createSignal(false);
   const [clearingJobs, setClearingJobs] = createSignal(false);
+  let themeMenuRef: HTMLDivElement | undefined;
   const [installedPack, setInstalledPack] = createSignal<NonNullable<PackResult['data']> | null>(null);
   const [manualQueue, setManualQueue] = createSignal<ManualDownloadItem[]>([]);
   const [draggingPack, setDraggingPack] = createSignal(false);
@@ -155,6 +158,7 @@ const App: Component = () => {
   });
   const dropHasSkins = createMemo(() => draggingPaths().some((path) => /\.png$/i.test(path)));
   const dropHasPacks = createMemo(() => draggingPaths().some((path) => /\.(mrpack|zip)$/i.test(path)));
+  const dropHasInstanceContent = createMemo(() => draggingPaths().some((path) => /\.(jar|zip|mrpack)$/i.test(path)));
   const activeNav = createMemo(() => {
     const p = parsed();
     return p.name === 'instance' ? 'library' : p.name;
@@ -251,6 +255,16 @@ const App: Component = () => {
       trackJob(job);
     } catch (err) {
       toast.error('Could not install pack', errorMessage(err));
+    }
+  }
+
+  async function installContentFromPath(path: string, target: InstanceRecord) {
+    try {
+      const b = bridge() ?? (await getBridge());
+      if (!bridge()) setBridge(b);
+      trackJob(await b.install_local_content(target.id, path));
+    } catch (err) {
+      toast.error('Could not install content', errorMessage(err));
     }
   }
 
@@ -443,14 +457,28 @@ const App: Component = () => {
             setDraggingPack(false);
             setDraggingPaths([]);
             const skins = payload.paths.filter((path) => /\.png$/i.test(path));
+            const target = dropTargetInstance();
+            if (target) {
+              const contentFiles = payload.paths.filter((path) => /\.(jar|zip|mrpack)$/i.test(path));
+              if (skins.length === 0 && contentFiles.length === 0) {
+                toast.warning('Unsupported file', 'Drop a mod .jar, resource/shader pack .zip, .mrpack archive, or skin .png.');
+                return;
+              }
+              if (skins.length > 0) void importSkinsFromPaths(skins);
+              for (const path of contentFiles) void installContentFromPath(path, target);
+              return;
+            }
             const packs = payload.paths.filter((path) => /\.(mrpack|zip)$/i.test(path));
             if (skins.length === 0 && packs.length === 0) {
-              toast.warning('Unsupported file', 'Drop a .mrpack, a modpack .zip archive, or a skin .png.');
+              if (payload.paths.some((path) => /\.jar$/i.test(path))) {
+                toast.warning('Open an instance first', 'Drag mods into an instance’s Content tab to install them there.');
+              } else {
+                toast.warning('Unsupported file', 'Drop a .mrpack, a modpack .zip archive, or a skin .png.');
+              }
               return;
             }
             if (skins.length > 0) void importSkinsFromPaths(skins);
-            const target = dropTargetInstance();
-            for (const path of packs) void installPackFromPath(path, target);
+            for (const path of packs) void installPackFromPath(path, null);
           }
         });
         if (disposed) off();
@@ -486,17 +514,59 @@ const App: Component = () => {
     toast.success(title, message);
   }
 
-  async function quickToggleTheme() {
+  async function selectTheme(theme: AppSettings['theme']) {
     const b = bridge();
     if (!b) return;
-    const next: AppSettings['theme'] = resolveTheme(settings().theme, customThemes()) === 'dark' ? 'light' : 'dark';
-    setSettings((s) => ({ ...s, theme: next }));
+    setThemeMenuOpen(false);
+    setSettings((s) => ({ ...s, theme }));
     try {
-      await b.set_setting('theme', next);
+      await b.set_setting('theme', theme);
     } catch (err) {
       fail('Could not save theme', err);
     }
   }
+
+  async function quickToggleTheme() {
+    const next: AppSettings['theme'] = resolveTheme(settings().theme, customThemes()) === 'dark' ? 'light' : 'dark';
+    await selectTheme(next);
+  }
+
+  createEffect(() => {
+    if (!themeMenuOpen()) return;
+    const onPointer = (event: PointerEvent) => {
+      if (themeMenuRef && !themeMenuRef.contains(event.target as Node)) setThemeMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setThemeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    });
+  });
+
+  const themeOptions = createMemo<{ value: AppSettings['theme']; label: string; icon: IconName; swatch: string }[]>(() => {
+    const builtIn: { value: AppSettings['theme']; label: string; icon: IconName; swatch: string }[] = [
+      { value: 'system', label: t('theme.system'), icon: 'monitor', swatch: 'linear-gradient(135deg, #edf1ee 50%, #20251f 50%)' },
+      { value: 'dark', label: t('theme.dark'), icon: 'moon', swatch: '#1a1f1d' },
+      { value: 'light', label: t('theme.light'), icon: 'sun', swatch: '#f4f6f4' },
+      { value: 'forest', label: t('theme.forest'), icon: 'sparkles', swatch: '#45d483' },
+      { value: 'ocean', label: t('theme.ocean'), icon: 'sparkles', swatch: '#4ea7f5' },
+      { value: 'ember', label: t('theme.ember'), icon: 'sparkles', swatch: '#ff9b52' },
+      { value: 'orchid', label: t('theme.orchid'), icon: 'sparkles', swatch: '#c987ff' },
+    ];
+    return [
+      ...builtIn,
+      ...customThemes().map((theme) => ({
+        value: `custom:${theme.id}` as AppSettings['theme'],
+        label: theme.name,
+        icon: 'sparkles' as IconName,
+        swatch: theme.colors['--accent'] || '#45d483',
+      })),
+    ];
+  });
 
   const workspace: Workspace = {
     booted,
@@ -541,7 +611,7 @@ const App: Component = () => {
     get bridge() {
       return bridge() as Bridge;
     },
-    version: '0.3.0',
+    version: '0.3.1',
     refresh: () => (booted() ? 1 : 0),
     bump: () => void reload(),
     navigate: router.navigate,
@@ -601,7 +671,7 @@ const App: Component = () => {
             <Show when={activeAccount()} fallback={<><span class="account-ghost"><Icon name="user" size={16} /></span><span class="sidebar-account-text"><strong>{t('shell.noAccount')}</strong><small>{t('shell.addAccount')}</small></span></>}>
               {(acct) => (
                 <>
-                  <Avatar name={acct().username} size={34} tone={acct().kind === 'offline' ? 'avatar-amber' : 'avatar-green'} />
+                  <AccountAvatar account={acct()} size={34} />
                   <span class="sidebar-account-text">
                     <strong>{acct().username}</strong>
                     <small>{acct().kind === 'microsoft' ? t('shell.microsoftAccount') : t('shell.offlineProfile')}</small>
@@ -618,7 +688,7 @@ const App: Component = () => {
             </button>
           </Show>
           <div class="sidebar-foot" data-no-translate="true">
-            <span>v0.3.0</span>
+            <span>v0.3.1</span>
             <span>Rust + Tauri + Solid</span>
           </div>
         </aside>
@@ -640,7 +710,36 @@ const App: Component = () => {
                   <span>{activeJobCount()} running</span>
                 </button>
               </Show>
-              <IconButton icon={resolveTheme(settings().theme, customThemes()) === 'dark' ? 'sun' : 'moon'} label="Toggle light or dark theme" onClick={() => void quickToggleTheme()} />
+              <div class="theme-menu-wrap" ref={themeMenuRef}>
+                <IconButton
+                  icon={resolveTheme(settings().theme, customThemes()) === 'dark' ? 'sun' : 'moon'}
+                  label={t('settings.theme')}
+                  active={themeMenuOpen()}
+                  onClick={() => setThemeMenuOpen((open) => !open)}
+                />
+                <Show when={themeMenuOpen()}>
+                  <div class="theme-menu" role="menu" aria-label={t('settings.theme')}>
+                    <For each={themeOptions()}>
+                      {(option) => (
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={settings().theme === option.value}
+                          class={`theme-menu-item ${settings().theme === option.value ? 'is-active' : ''}`}
+                          onClick={() => void selectTheme(option.value)}
+                        >
+                          <span class="theme-menu-swatch" style={{ background: option.swatch }} aria-hidden="true" />
+                          <Icon name={option.icon} size={15} />
+                          <span class="theme-menu-label">{option.label}</span>
+                          <Show when={settings().theme === option.value}>
+                            <Icon name="check" size={14} />
+                          </Show>
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+              </div>
             </div>
           </header>
 
@@ -704,22 +803,26 @@ const App: Component = () => {
                 <Icon name={dropHasSkins() && !dropHasPacks() ? 'shirt' : 'package'} size={30} />
               </span>
               <strong>
-                {dropHasSkins() && !dropHasPacks()
+                {dropHasSkins() && !dropHasInstanceContent()
                   ? 'Drop to add to your wardrobe'
-                  : dropHasSkins() && dropHasPacks()
-                    ? 'Drop to add skins and packs'
+                  : dropHasSkins() && dropHasInstanceContent()
+                    ? 'Drop to add skins and content'
                     : dropTargetInstance()
-                      ? 'Drop to add this pack to the instance'
-                      : 'Drop to install a modpack'}
+                      ? 'Drop to add content to the instance'
+                      : dropHasPacks()
+                        ? 'Drop to install a modpack'
+                        : 'Open an instance Content tab to add mods'}
               </strong>
               <span>
-                {dropHasSkins() && !dropHasPacks()
+                {dropHasSkins() && !dropHasInstanceContent()
                   ? '.png skins — added to your local wardrobe'
-                  : dropHasSkins() && dropHasPacks()
-                    ? '.png skins and modpacks — each file goes where it belongs'
+                  : dropHasSkins() && dropHasInstanceContent()
+                    ? '.png skins and files — skins go to the wardrobe, content goes into the instance'
                     : dropTargetInstance()
-                      ? `.mrpack or CurseForge .zip — installed into ${dropTargetInstance()!.name}`
-                      : '.mrpack or CurseForge .zip — a new instance will be added to your library'}
+                      ? `.jar, .zip or .mrpack — installed into ${dropTargetInstance()!.name}`
+                      : dropHasPacks()
+                        ? '.mrpack or CurseForge .zip — a new instance will be added to your library'
+                        : 'Drag mods into a specific instance’s Content tab'}
               </span>
             </div>
           </div>

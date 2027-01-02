@@ -29,6 +29,13 @@ import { useWorkspace } from '../../lib/workspace';
 import type { CfFile, ConflictReport, ContentRecord, HealthReport, JobSnapshot, LogLine, ModrinthVersion, UpdateInstancePatch } from '../../lib/types';
 
 type Tab = 'content' | 'screenshots' | 'logs' | 'crashes' | 'settings';
+type ContentCategory = 'mod' | 'resourcepack' | 'shader';
+
+const CONTENT_CATEGORIES: { id: ContentCategory; label: string; singular: string; icon: IconName; route: string }[] = [
+  { id: 'mod', label: 'Mods', singular: 'mod', icon: 'package', route: 'mod' },
+  { id: 'resourcepack', label: 'Resource packs', singular: 'resource pack', icon: 'image', route: 'resourcepack' },
+  { id: 'shader', label: 'Shaders', singular: 'shader pack', icon: 'sparkles', route: 'shader' },
+];
 
 interface SwitchVersion {
   id: string;
@@ -117,11 +124,16 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
   const [switchError, setSwitchError] = createSignal<string | null>(null);
   const [switchBusyId, setSwitchBusyId] = createSignal<string | null>(null);
   const [contentQuery, setContentQuery] = createSignal('');
+  const [contentCategory, setContentCategory] = createSignal<ContentCategory>('mod');
 
+  const categoryContent = createMemo(() => content().filter((rec) => rec.kind === contentCategory()));
+  const categoryCount = (kind: ContentCategory) => content().filter((rec) => rec.kind === kind).length;
+  const categoryMeta = createMemo(() => CONTENT_CATEGORIES.find((c) => c.id === contentCategory()) ?? CONTENT_CATEGORIES[0]);
   const filteredContent = createMemo(() => {
     const q = contentQuery().trim().toLowerCase();
-    if (!q) return content();
-    return content().filter((rec) =>
+    const list = categoryContent();
+    if (!q) return list;
+    return list.filter((rec) =>
       [rec.name, rec.filename, rec.project_id, rec.version_id, kindLabel(rec.kind), rec.provider]
         .some((value) => value.toLowerCase().includes(q)),
     );
@@ -170,6 +182,34 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
     const current = sLoaderVersion();
     return (current && !list.includes(current) ? [current, ...list] : list).map((value) => ({ value, label: value }));
   });
+
+  function switchTab(next: Tab) {
+    const scroller = document.getElementById('main');
+    const desired = scroller?.scrollTop ?? 0;
+    props.navigateTab(next);
+    if (!scroller || desired <= 0) return;
+    let active = true;
+    const restore = () => {
+      if (!active) return;
+      const max = scroller.scrollHeight - scroller.clientHeight;
+      const target = Math.min(desired, Math.max(0, max));
+      if (Math.abs(scroller.scrollTop - target) > 1) {
+        const previous = scroller.style.scrollBehavior;
+        scroller.style.scrollBehavior = 'auto';
+        scroller.scrollTop = target;
+        scroller.style.scrollBehavior = previous;
+      }
+    };
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(restore);
+    observer?.observe(scroller.querySelector('.page') ?? scroller);
+    restore();
+    const timers = [50, 150, 350, 700].map((ms) => window.setTimeout(restore, ms));
+    window.setTimeout(() => {
+      active = false;
+      observer?.disconnect();
+      for (const timer of timers) window.clearTimeout(timer);
+    }, 900);
+  }
 
   function loadSettingsForm() {
     const inst = instance();
@@ -651,7 +691,7 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
           <div class="tabs" role="tablist" aria-label="Instance sections">
             <For each={TABS}>
               {(t) => (
-                <button type="button" role="tab" aria-selected={tab() === t.id} class={`tab ${tab() === t.id ? 'is-active' : ''}`} onClick={() => props.navigateTab(t.id)}>
+                <button type="button" role="tab" aria-selected={tab() === t.id} class={`tab ${tab() === t.id ? 'is-active' : ''}`} onClick={() => switchTab(t.id)}>
                   <Icon name={t.icon} size={15} />
                   {t.label}
                   <Show when={t.id === 'content' && content().length > 0}>
@@ -674,11 +714,36 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 </Banner>
               </Show>
 
-              <div class="content-quick-add" aria-label="Add content from Browse">
-                <span class="meta-dim">Add to this instance from Browse:</span>
-                <Button size="sm" icon="package" onClick={() => app.navigate(`/browse/mod?instance=${encodeURIComponent(inst().id)}`)}>Mods</Button>
-                <Button size="sm" icon="image" onClick={() => app.navigate(`/browse/resourcepack?instance=${encodeURIComponent(inst().id)}`)}>Resource packs</Button>
-                <Button size="sm" icon="sparkles" onClick={() => app.navigate(`/browse/shader?instance=${encodeURIComponent(inst().id)}`)}>Shaders</Button>
+              <div class="content-quick-add" aria-label="Browse content for this instance">
+                <div class="content-category-tabs" role="tablist" aria-label="Installed content categories">
+                  <For each={CONTENT_CATEGORIES}>
+                    {(cat) => (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={contentCategory() === cat.id}
+                        class={`content-category-tab ${contentCategory() === cat.id ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setContentCategory(cat.id);
+                          setContentQuery('');
+                        }}
+                      >
+                        <Icon name={cat.icon} size={15} />
+                        {cat.label}
+                        <span class="content-category-count">{categoryCount(cat.id)}</span>
+                      </button>
+                    )}
+                  </For>
+                </div>
+                <div class="content-download-row" aria-label="Download content">
+                  <Button size="sm" icon="package" onClick={() => app.navigate(`/browse/mod?instance=${encodeURIComponent(inst().id)}`)}>Download mod</Button>
+                  <Button size="sm" icon="image" onClick={() => app.navigate(`/browse/resourcepack?instance=${encodeURIComponent(inst().id)}`)}>Download resource pack</Button>
+                  <Button size="sm" icon="sparkles" onClick={() => app.navigate(`/browse/shader?instance=${encodeURIComponent(inst().id)}`)}>Download shader</Button>
+                </div>
+              </div>
+              <div class="content-drop-hint">
+                <Icon name="upload" size={15} />
+                <span>Drop a .jar mod, .zip resource/shader pack or .mrpack here to add it to this instance.</span>
               </div>
 
               <div
@@ -723,7 +788,7 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 <div class="content-search-row">
                   <TextInput
                     icon="search"
-                    placeholder="Search installed mods, resource packs and shaders…"
+                    placeholder={`Search installed ${categoryMeta().label.toLowerCase()}…`}
                     aria-label="Search installed content"
                     value={contentQuery()}
                     onInput={(e) => setContentQuery(e.currentTarget.value)}
@@ -731,7 +796,7 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                     onClear={() => setContentQuery('')}
                   />
                   <span class="meta-dim">
-                    {filteredContent().length} of {content().length}
+                    {filteredContent().length} of {categoryContent().length}
                   </span>
                 </div>
               </Show>
@@ -744,12 +809,12 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 </div>
               </Show>
 
-              <Show when={!contentLoading() && content().length === 0}>
+              <Show when={!contentLoading() && categoryContent().length === 0 && contentQuery().trim() === ''}>
                 <EmptyState
-                  icon="package"
-                  title="No content installed yet"
-                  description="Install mods, resource packs or shaders from Browse, or paste a modpack archive path above."
-                  action={<Button variant="primary" icon="compass" onClick={() => app.navigate(`/browse?instance=${encodeURIComponent(inst().id)}`)}>Browse content</Button>}
+                  icon={categoryMeta().icon}
+                  title={`No ${categoryMeta().label.toLowerCase()} installed yet`}
+                  description={`Download a ${categoryMeta().singular} for this instance, drop a file above, or install a modpack archive.`}
+                  action={<Button variant="primary" icon="compass" onClick={() => app.navigate(`/browse/${categoryMeta().route}?instance=${encodeURIComponent(inst().id)}`)}>Download {categoryMeta().singular}</Button>}
                 />
               </Show>
 
@@ -806,11 +871,11 @@ const InstancePage: Component<{ instanceId: string; tab: string; navigateTab: (t
                 </p>
               </Show>
 
-              <Show when={content().length > 0 && filteredContent().length === 0}>
+              <Show when={categoryContent().length > 0 && filteredContent().length === 0}>
                 <EmptyState
                   icon="search"
-                  title="No matching content"
-                  description={`Nothing installed in this instance matches “${contentQuery().trim()}”.`}
+                  title={`No matching ${categoryMeta().label.toLowerCase()}`}
+                  description={`Nothing in this instance’s ${categoryMeta().label.toLowerCase()} matches “${contentQuery().trim()}”.`}
                   action={<Button size="sm" icon="close" onClick={() => setContentQuery('')}>Clear search</Button>}
                 />
               </Show>

@@ -153,7 +153,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     'theme.forest': 'Лес',
     'theme.ocean': 'Океан',
     'theme.ember': 'Пламя',
-    'theme.orchid': 'Орхидея',
+    'theme.orchid': 'Зубик',
     'nav.browse': 'Обзор',
     'nav.screenshots': 'Скриншоты',
     'nav.skins': 'Скины',

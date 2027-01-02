@@ -928,3 +928,56 @@ async fn discovers_local_mods_and_folders_and_can_toggle_and_remove_them() {
     service.remove_content(&local_pack.id).await.unwrap();
     assert!(!packs.exists());
 }
+
+#[tokio::test]
+async fn install_local_content_accepts_dropped_mods_and_resource_packs() {
+    use std::io::{Cursor, Write};
+
+    let (dir, service, _server) = test_service().await;
+    let instance = service
+        .create_instance("Dropped Content", "1.21.1", Loader::Fabric, Some("0.16.10"), None)
+        .await
+        .unwrap();
+    let drop_dir = dir.path().join("drop");
+    std::fs::create_dir_all(&drop_dir).unwrap();
+    let mod_path = drop_dir.join("leaf-mod.jar");
+    std::fs::write(&mod_path, b"jar-bytes").unwrap();
+    let outcome = service
+        .install_local_content(&instance.id, &mod_path, None, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(outcome.installed.len(), 1);
+    assert_eq!(outcome.installed[0].kind, ContentKind::Mod);
+    let mods_dir = service.paths.game_dir(&instance.id).join("mods");
+    assert_eq!(std::fs::read(mods_dir.join("leaf-mod.jar")).unwrap(), b"jar-bytes");
+
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    writer.start_file("pack.mcmeta", options).unwrap();
+    writer.write_all(b"{}").unwrap();
+    writer.start_file("assets/test.txt", options).unwrap();
+    writer.write_all(b"texture").unwrap();
+    let pack_path = drop_dir.join("leaf-pack.zip");
+    std::fs::write(&pack_path, writer.finish().unwrap().into_inner()).unwrap();
+    let outcome = service
+        .install_local_content(&instance.id, &pack_path, None, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(outcome.installed[0].kind, ContentKind::ResourcePack);
+    assert!(service
+        .paths
+        .game_dir(&instance.id)
+        .join("resourcepacks")
+        .join("leaf-pack.zip")
+        .is_file());
+
+    let vanilla = service
+        .create_instance("Vanilla Only", "1.21.1", Loader::Vanilla, None, None)
+        .await
+        .unwrap();
+    let err = service
+        .install_local_content(&vanilla.id, &mod_path, None, &CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert!(err.to_string().to_lowercase().contains("mod loader"));
+}

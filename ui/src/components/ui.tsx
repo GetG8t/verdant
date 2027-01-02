@@ -500,11 +500,15 @@ export const KeyValue: Component<{ label: string; children: JSX.Element }> = (pr
   </div>
 );
 
-export const Avatar: Component<{ name: string; size?: number; tone?: string }> = (props) => {
+export const Avatar: Component<{ name: string; size?: number; tone?: string; src?: string | null }> = (props) => {
+  const [failedSrc, setFailedSrc] = createSignal<string | null>(null);
+  const showImage = () => !!props.src && failedSrc() !== props.src;
   const initial = createMemo(() => (props.name.trim().split(/\s+/).map((w) => w[0]?.toUpperCase() ?? '').slice(0, 2).join('') || '?'));
   return (
     <span class={`avatar ${props.tone ?? ''}`} style={{ width: `${props.size ?? 36}px`, height: `${props.size ?? 36}px`, 'font-size': `${Math.round((props.size ?? 36) * 0.38)}px` }} aria-hidden="true">
-      {initial()}
+      <Show when={showImage()} fallback={initial()}>
+        <img class="avatar-img" src={props.src!} alt="" draggable={false} onError={() => setFailedSrc(props.src ?? null)} />
+      </Show>
     </span>
   );
 };

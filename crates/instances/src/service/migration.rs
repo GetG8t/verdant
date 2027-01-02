@@ -47,6 +47,8 @@ pub struct ExternalSkin {
     pub variant: String,
     pub preview: String,
     pub path: String,
+    #[serde(skip)]
+    pub raw: Option<Vec<u8>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -96,14 +98,29 @@ impl SearchRoots {
                 push_unique(&mut roots.prism, appdata.join("PrismLauncher").join("instances"));
                 push_unique(&mut roots.multimc, appdata.join("MultiMC").join("instances"));
                 push_unique(&mut roots.gdlauncher, appdata.join("gdlauncher_next").join("instances"));
+                push_unique(&mut roots.gdlauncher, appdata.join("gdlauncher").join("instances"));
                 push_unique(&mut roots.gdlauncher, appdata.join("GDLauncher").join("instances"));
+                push_unique(&mut roots.gdlauncher, appdata.join(".gdlauncher").join("instances"));
                 push_unique(&mut roots.official, appdata.join(".minecraft"));
+                push_unique(&mut roots.curseforge, appdata.join("CurseForge").join("minecraft").join("Instances"));
+                push_unique(&mut roots.curseforge, appdata.join("CurseForge").join("Instances"));
+                push_unique(&mut roots.curseforge, appdata.join(".curseforge").join("minecraft").join("Instances"));
+            }
+            if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+                push_unique(&mut roots.modrinth, local.join("ModrinthApp").join("profiles"));
+                push_unique(&mut roots.curseforge, local.join("CurseForge").join("minecraft").join("Instances"));
             }
             if let Some(home) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
                 push_unique(
                     &mut roots.curseforge,
                     home.join("curseforge").join("minecraft").join("Instances"),
                 );
+                push_unique(
+                    &mut roots.curseforge,
+                    home.join("Documents").join("curseforge").join("minecraft").join("Instances"),
+                );
+                push_unique(&mut roots.gdlauncher, home.join(".gdlauncher").join("instances"));
+                push_unique(&mut roots.multimc, home.join("MultiMC").join("instances"));
             }
         }
         #[cfg(target_os = "macos")]
@@ -114,23 +131,34 @@ impl SearchRoots {
                 push_unique(&mut roots.prism, support.join("PrismLauncher").join("instances"));
                 push_unique(&mut roots.multimc, support.join("MultiMC").join("instances"));
                 push_unique(&mut roots.gdlauncher, support.join("gdlauncher_next").join("instances"));
+                push_unique(&mut roots.gdlauncher, support.join("gdlauncher").join("instances"));
+                push_unique(&mut roots.gdlauncher, support.join("GDLauncher").join("instances"));
                 push_unique(&mut roots.official, support.join("minecraft"));
                 push_unique(
                     &mut roots.curseforge,
                     home.join("Documents").join("curseforge").join("minecraft").join("Instances"),
                 );
+                push_unique(
+                    &mut roots.curseforge,
+                    support.join("CurseForge").join("minecraft").join("Instances"),
+                );
+                push_unique(&mut roots.multimc, home.join("MultiMC").join("instances"));
             }
         }
         #[cfg(all(unix, not(target_os = "macos")))]
         {
             if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
                 push_unique(&mut roots.modrinth, home.join(".config").join("ModrinthApp").join("profiles"));
+                push_unique(&mut roots.modrinth, home.join(".local").join("share").join("ModrinthApp").join("profiles"));
+                push_unique(&mut roots.modrinth, home.join(".var").join("app").join("com.modrinth.Theseus").join("data").join("ModrinthApp").join("profiles"));
                 push_unique(&mut roots.prism, home.join(".local").join("share").join("PrismLauncher").join("instances"));
                 push_unique(&mut roots.prism, home.join(".var").join("app").join("org.prismlauncher.PrismLauncher").join("data").join("PrismLauncher").join("instances"));
                 push_unique(&mut roots.multimc, home.join(".local").join("share").join("MultiMC").join("instances"));
                 push_unique(&mut roots.gdlauncher, home.join(".config").join("gdlauncher_next").join("instances"));
+                push_unique(&mut roots.gdlauncher, home.join(".local").join("share").join("gdlauncher_next").join("instances"));
                 push_unique(&mut roots.official, home.join(".minecraft"));
                 push_unique(&mut roots.curseforge, home.join("curseforge").join("minecraft").join("Instances"));
+                push_unique(&mut roots.curseforge, home.join(".local").join("share").join("CurseForge").join("minecraft").join("Instances"));
             }
         }
         roots
@@ -546,6 +574,7 @@ fn scan_curseforge(roots: &[PathBuf], out: &mut Vec<ExternalInstance>) {
             let mc_for_parse = mc.clone();
             let (loader, loader_version) = parse_loader(&loader_name, mc_for_parse.as_deref());
             if let Some(mc) = mc {
+                let game_dir = game_dir_for(&dir);
                 push_instance(
                     out,
                     "CurseForge",
@@ -554,7 +583,7 @@ fn scan_curseforge(roots: &[PathBuf], out: &mut Vec<ExternalInstance>) {
                     mc,
                     loader,
                     loader_version,
-                    &dir,
+                    &game_dir,
                     None,
                 );
             }
@@ -581,6 +610,7 @@ fn scan_gdlauncher(roots: &[PathBuf], out: &mut Vec<ExternalInstance>) {
             let mc_for_parse = mc.clone();
             let (loader, parsed_version) = parse_loader(&raw_loader, mc_for_parse.as_deref());
             if let Some(mc) = mc {
+                let game_dir = game_dir_for(&dir);
                 push_instance(
                     out,
                     "GDLauncher",
@@ -589,7 +619,7 @@ fn scan_gdlauncher(roots: &[PathBuf], out: &mut Vec<ExternalInstance>) {
                     mc,
                     loader,
                     loader_version.or(parsed_version),
-                    &dir,
+                    &game_dir,
                     None,
                 );
             }
@@ -714,6 +744,70 @@ fn scan_skin_directory(
                 base64::engine::general_purpose::STANDARD.encode(&bytes)
             ),
             path: path_string,
+            raw: None,
+        });
+    }
+}
+
+fn scan_modrinth_skins(
+    root: &Path,
+    out: &mut Vec<ExternalSkin>,
+    seen: &mut HashSet<String>,
+) {
+    let Some(parent) = root.parent() else { return };
+    let db_path = parent.join("app.db");
+    if !db_path.is_file() {
+        return;
+    }
+    let Ok(conn) = rusqlite::Connection::open_with_flags(
+        &db_path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    ) else {
+        return;
+    };
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT s.texture_key, s.variant, t.texture \
+         FROM custom_minecraft_skins s \
+         JOIN custom_minecraft_skin_textures t ON t.texture_key = s.texture_key \
+         ORDER BY s.display_order",
+    ) else {
+        return;
+    };
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, Option<String>>(0)?,
+            row.get::<_, Option<String>>(1)?,
+            row.get::<_, Vec<u8>>(2)?,
+        ))
+    });
+    let Ok(rows) = rows else { return };
+    for (texture_key, variant, bytes) in rows.flatten() {
+        if bytes.is_empty() || bytes.len() as u64 > SKIN_PNG_LIMIT {
+            continue;
+        }
+        let Some((width, height)) = png_dimensions(&bytes) else { continue };
+        if !(width == 64 && (height == 64 || height == 32)) {
+            continue;
+        }
+        let dedupe = texture_key
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| format!("{:x}", Sha1::digest(&bytes)));
+        if !seen.insert(format!("modrinth:{dedupe}")) {
+            continue;
+        }
+        let variant = variant.unwrap_or_default().to_ascii_lowercase();
+        out.push(ExternalSkin {
+            id: stable_id("skin", &format!("modrinth:{dedupe}")),
+            source: "Modrinth App".into(),
+            source_key: "modrinth".into(),
+            name: "Modrinth skin".into(),
+            variant: if variant.contains("slim") { "slim".into() } else { "classic".into() },
+            preview: format!(
+                "data:image/png;base64,{}",
+                base64::engine::general_purpose::STANDARD.encode(&bytes)
+            ),
+            path: String::new(),
+            raw: Some(bytes),
         });
     }
 }
@@ -786,7 +880,12 @@ fn scan_roots(roots: &SearchRoots) -> ExternalImportScan {
             .cmp(&b.source)
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
-    let skins = scan_skin_directories(roots, &instances);
+    let mut skins = scan_skin_directories(roots, &instances);
+    let mut seen = HashSet::new();
+    for root in &roots.modrinth {
+        scan_modrinth_skins(root, &mut skins, &mut seen);
+    }
+    skins.sort_by(|a, b| a.source.cmp(&b.source).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     ExternalImportScan { instances, skins }
 }
 
@@ -921,7 +1020,7 @@ impl LauncherService {
                 skipped.push(id.clone());
                 continue;
             };
-            let bytes = match fs::read(&candidate.path) {
+            let bytes = match candidate.raw.clone().map(Ok).unwrap_or_else(|| fs::read(&candidate.path)) {
                 Ok(bytes) => bytes,
                 Err(err) => {
                     skipped.push(format!("{} — {err}", candidate.name));
@@ -1067,6 +1166,40 @@ mod tests {
         assert_eq!(item.loader, Loader::Fabric);
         assert_eq!(item.loader_version.as_deref(), Some("0.20.1"));
         assert_eq!(item.mods, 1);
+    }
+
+    #[test]
+    fn scans_modrinth_database_skins() {
+        let dir = tempfile::tempdir().unwrap();
+        let app_root = dir.path().join("ModrinthApp");
+        let profiles = app_root.join("profiles");
+        fs::create_dir_all(&profiles).unwrap();
+        let conn = rusqlite::Connection::open(app_root.join("app.db")).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE custom_minecraft_skins (minecraft_user_uuid TEXT NOT NULL, texture_key TEXT NOT NULL, variant TEXT NOT NULL, cape_id TEXT, display_order INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE custom_minecraft_skin_textures (texture_key TEXT NOT NULL, texture BLOB NOT NULL);",
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO custom_minecraft_skins VALUES ('user-1', 'local-test', 'SLIM', NULL, 0)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO custom_minecraft_skin_textures VALUES ('local-test', ?1)",
+            rusqlite::params![skin_png()],
+        )
+        .unwrap();
+        drop(conn);
+        let roots = SearchRoots {
+            modrinth: vec![profiles],
+            ..SearchRoots::default()
+        };
+        let scan = scan_roots(&roots);
+        let skin = scan.skins.iter().find(|skin| skin.source_key == "modrinth").unwrap();
+        assert_eq!(skin.variant, "slim");
+        assert!(skin.raw.is_some());
+        assert!(skin.preview.starts_with("data:image/png;base64,"));
     }
 
     #[test]

@@ -100,6 +100,8 @@ export function createTauriBridge(): Bridge {
       call<JobSnapshot>('install_modrinth_project', { instance_id: instanceId, project_id: projectId, kind, version_id: versionId ?? null }),
     install_curseforge_file: (instanceId: string, projectId: string, fileId: string) =>
       call<JobSnapshot>('install_curseforge_file', { instance_id: instanceId, project_id: projectId, file_id: fileId }),
+    install_local_content: (instanceId: string, path: string, kind?: string | null) =>
+      call<JobSnapshot>('install_local_content', { instance_id: instanceId, path, kind: kind ?? null }),
     install_pack_zip: (instanceId: string, zipPath: string) => call<JobSnapshot>('install_pack_zip', { instance_id: instanceId, zip_path: zipPath }),
     install_modrinth_modpack: (projectId, versionId, title) => call('install_modrinth_modpack', { project_id: projectId, version_id: versionId, title }),
     install_curseforge_modpack: (modId, fileId, title) => call('install_curseforge_modpack', { mod_id: modId, file_id: fileId, title }),

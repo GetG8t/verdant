@@ -22,11 +22,13 @@ const PickerSelect: Component<{
   onChange: (value: string) => void;
   placeholder?: string;
   class?: string;
+  disabled?: boolean;
 }> = (props) => {
   const [open, setOpen] = createSignal(false);
   const selected = createMemo(() => props.options.find((option) => option.value === props.value) ?? null);
 
   function choose(value: string) {
+    if (props.disabled) return;
     props.onChange(value);
     setOpen(false);
   }
@@ -45,7 +47,8 @@ const PickerSelect: Component<{
         aria-label={props.ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open()}
-        onClick={() => setOpen(!open())}
+        disabled={props.disabled}
+        onClick={() => !props.disabled && setOpen(!open())}
       >
         <span class="picker-select-trigger-main">
           <Show when={selected()?.icon || selected()?.fallback}>

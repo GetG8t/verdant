@@ -1159,6 +1159,29 @@ export function createMockBridge(): Bridge {
       }
       return startCatalogPack('curseforge', modId, String(file.id), project.name, project.versions[0], project.loaders[0] as Loader);
     },
+    async install_local_content(instanceId: string, path: string, kindHint?: string | null) {
+      await sleep(60);
+      const inst = findInstance(instanceId);
+      const lower = path.toLowerCase();
+      if (!lower.endsWith('.jar') && !lower.endsWith('.zip') && !lower.endsWith('.mrpack')) {
+        throw { code: 'invalid_input', message: 'Drop a .jar, .zip or .mrpack file' };
+      }
+      const job = makeJob('install', `Installing ${path.split(/[\\/]/).pop() ?? 'content'} · ${inst.name}`);
+      const kind = kindHint ?? (lower.endsWith('.jar') ? 'mod' : lower.includes('shader') ? 'shader' : 'resourcepack');
+      if (kind === 'mod' && inst.loader === 'vanilla') {
+        later(() => finishJob(job, 'failed', 'Mods require a mod loader; this instance is Vanilla'), 220);
+        return { ...job };
+      }
+      runSteps(job, [{ at: 0.15, progress: 0.3, message: 'Copying to the instance folder…' }, { at: 0.7, progress: 0.85, message: 'Registering content…' }], 500, () => {
+        const filename = path.split(/[\\/]/).pop() ?? 'dropped-content';
+        const id = `local:${instanceId}:${kind === 'mod' ? 'mods' : kind === 'shader' ? 'shaderpacks' : 'resourcepacks'}/${filename}`;
+        if (!content.some((c) => c.id === id)) {
+          content.push({ id, instance_id: instanceId, provider: 'local', project_id: '', version_id: 'local', name: filename.replace(/\.(jar|zip)$/i, ''), filename, kind: kind as ContentRecord['kind'], enabled: true, installed_at: now(), meta: { local: true } });
+        }
+        finishJob(job, 'completed', 'Installed 1 file');
+      });
+      return { ...job };
+    },
     async install_pack_zip(instanceId: string, zipPath: string) {
       await sleep(60);
       const inst = findInstance(instanceId);
@@ -1579,15 +1602,15 @@ export function createMockBridge(): Bridge {
     async check_for_update(): Promise<UpdateInfo> {
       await sleep(40);
       return {
-        current_version: '0.3.0',
-        latest_version: '0.3.0',
+        current_version: '0.3.1',
+        latest_version: '0.3.1',
         available: false,
-        title: 'Verdant 0.3.0',
+        title: 'Verdant 0.3.1',
         notes: '',
         html_url: 'https://github.com/GetG8t/verdant/releases',
         published_at: null,
-        asset_name: 'Verdant_0.3.0_x64-setup.exe',
-        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.3.0/Verdant_0.3.0_x64-setup.exe',
+        asset_name: 'Verdant_0.3.1_x64-setup.exe',
+        asset_url: 'https://github.com/GetG8t/verdant/releases/download/v0.3.1/Verdant_0.3.1_x64-setup.exe',
         asset_size: 4_700_000,
       };
     },

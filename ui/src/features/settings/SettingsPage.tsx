@@ -1,12 +1,13 @@
 import { For, Show, createEffect, createSignal, onMount, type Component } from 'solid-js';
 import Icon from '../../components/Icon';
-import { Badge, Button, Checkbox, Field, Segmented, TextArea, TextInput, Toggle } from '../../components/ui';
+import PickerSelect from '../../components/PickerSelect';
+import { Badge, Button, Checkbox, Field, Segmented, TextArea, Toggle } from '../../components/ui';
 import { useApp } from '../../lib/app';
 import { errorMessage } from '../../lib/bridge';
 import { toast } from '../../lib/toast';
 import { useWorkspace } from '../../lib/workspace';
 import { checkForUpdates, installAvailableUpdate, updateChecking, updateError, updateInfo, updateInstalling } from '../../lib/updates';
-import type { CustomTheme, IntegrationTestResult, LatestLogInfo, Theme } from '../../lib/types';
+import type { CustomTheme, LatestLogInfo, Theme } from '../../lib/types';
 import { LOCALE_OPTIONS, detectSystemLocale, useI18n } from '../../lib/i18n';
 
 /**
@@ -46,40 +47,11 @@ const SettingsPage: Component = () => {
   const [bugError, setBugError] = createSignal<string | null>(null);
   const [bugStatus, setBugStatus] = createSignal<string | null>(null);
 
-  // ── CurseForge key (OS keyring) ─────────────────────────────
-  const [cfKey, setCfKey] = createSignal('');
-  const [cfBusy, setCfBusy] = createSignal<'save' | 'test' | 'clear' | null>(null);
-  const [cfError, setCfError] = createSignal<string | null>(null);
-  const [cfTest, setCfTest] = createSignal<IntegrationTestResult | null>(null);
-
-  // ── Microsoft client id (public GUID, settings table) ───────
-  const [msId, setMsId] = createSignal('');
-  const [msBusy, setMsBusy] = createSignal<'save' | 'test' | 'clear' | null>(null);
-  const [msError, setMsError] = createSignal<string | null>(null);
-  const [msTest, setMsTest] = createSignal<IntegrationTestResult | null>(null);
-
   // ── Discord Rich Presence ─────────────────────────────────────
   const [discordEnabled, setDiscordEnabled] = createSignal(false);
   const [discordBusy, setDiscordBusy] = createSignal(false);
   const DISCORD_CLIENT_ID = '1587560655253274698';
 
-  // A test result describes the credential it was run against; clear it as
-  // soon as that credential changes so a stale "accepted" never lingers.
-  let lastCfFingerprint: string | null = null;
-  let lastMsFingerprint: string | null = null;
-  createEffect(() => {
-    const cfg = ws.config();
-    const cf = cfg.curseforge_configured ? `${cfg.curseforge_source ?? ''}|${cfg.curseforge_base_url ?? ''}` : null;
-    if (cf !== lastCfFingerprint) {
-      lastCfFingerprint = cf;
-      setCfTest(null);
-    }
-    const ms = cfg.microsoft_client_configured ? cfg.microsoft_client_id ?? '' : null;
-    if (ms !== lastMsFingerprint) {
-      lastMsFingerprint = ms;
-      setMsTest(null);
-    }
-  });
   createEffect(() => {
     setDiscordEnabled(!!ws.settings().discord_rpc_enabled);
   });
@@ -209,117 +181,6 @@ const SettingsPage: Component = () => {
     }
   }
 
-  const cfSource = () => ws.config().curseforge_source;
-  const msSource = () => ws.config().microsoft_client_source;
-
-  async function saveCurseforge() {
-    const key = cfKey().trim();
-    if (!key) {
-      setCfError('Paste your CurseForge API key first.');
-      return;
-    }
-    setCfBusy('save');
-    setCfError(null);
-    setCfTest(null);
-    try {
-      // Apply the returned config directly: no full workspace reload, so a
-      // test result or an in-progress form elsewhere is never clobbered.
-      ws.applyConfig(await app.bridge.set_curseforge_key(key));
-      setCfKey('');
-      toast.success('CurseForge key saved', 'Stored in the OS keyring — never in the launcher database.');
-    } catch (err) {
-      const message = friendlyError(err);
-      setCfError(message);
-      toast.error('Could not save the CurseForge key', message);
-    } finally {
-      setCfBusy(null);
-    }
-  }
-
-  async function testCurseforge() {
-    setCfBusy('test');
-    setCfError(null);
-    try {
-      const result = await app.bridge.test_curseforge();
-      setCfTest(result);
-    } catch (err) {
-      const message = friendlyError(err);
-      setCfError(message);
-      toast.error('CurseForge check failed', message);
-    } finally {
-      setCfBusy(null);
-    }
-  }
-
-  async function clearCurseforge() {
-    setCfBusy('clear');
-    setCfError(null);
-    setCfTest(null);
-    try {
-      ws.applyConfig(await app.bridge.clear_curseforge_key());
-      toast.success('Saved CurseForge key removed');
-    } catch (err) {
-      const message = friendlyError(err);
-      setCfError(message);
-      toast.error('Could not remove the CurseForge key', message);
-    } finally {
-      setCfBusy(null);
-    }
-  }
-
-  async function saveMicrosoft() {
-    const id = msId().trim();
-    if (!id) {
-      setMsError('Paste your Azure application (client) ID first.');
-      return;
-    }
-    setMsBusy('save');
-    setMsError(null);
-    setMsTest(null);
-    try {
-      ws.applyConfig(await app.bridge.set_microsoft_client_id(id));
-      setMsId('');
-      toast.success('Microsoft client id saved', 'Use “Test with Microsoft” to confirm it is accepted.');
-    } catch (err) {
-      const message = friendlyError(err);
-      setMsError(message);
-      toast.error('Could not save the client id', message);
-    } finally {
-      setMsBusy(null);
-    }
-  }
-
-  async function testMicrosoft() {
-    setMsBusy('test');
-    setMsError(null);
-    try {
-      const result = await app.bridge.test_microsoft_client_id();
-      setMsTest(result);
-    } catch (err) {
-      const message = friendlyError(err);
-      setMsError(message);
-      toast.error('Microsoft check failed', message);
-    } finally {
-      setMsBusy(null);
-    }
-  }
-
-  async function clearMicrosoft() {
-    setMsBusy('clear');
-    setMsError(null);
-    setMsTest(null);
-    try {
-      ws.applyConfig(await app.bridge.clear_microsoft_client_id());
-      toast.success('Saved Microsoft client id removed');
-    } catch (err) {
-      const message = friendlyError(err);
-      setMsError(message);
-      toast.error('Could not remove the client id', message);
-    } finally {
-      setMsBusy(null);
-    }
-  }
-
   async function applyUpdate() {
     try {
       await installAvailableUpdate(app.bridge);
@@ -336,7 +197,7 @@ const SettingsPage: Component = () => {
       await ws.reload();
     } catch (err) {
       setDiscordEnabled(!enabled);
-      toast.error('Could not update Discord Rich Presence', friendlyError(err));
+      toast.error('Could not update Discord RPC', friendlyError(err));
     } finally {
       setDiscordBusy(false);
     }
@@ -381,21 +242,17 @@ const SettingsPage: Component = () => {
               <strong>{t('settings.language.label')}</strong>
               <span>{t('settings.language.detect', { language: LOCALE_OPTIONS.find((o) => o.value === detectSystemLocale())?.label ?? detectSystemLocale() })}</span>
             </div>
-            <select
-              class="input language-select"
-              aria-label={t('settings.language.label')}
-              disabled={languageBusy()}
+            <PickerSelect
+              ariaLabel={t('settings.language.label')}
+              class="language-select"
               value={ws.settings().language || 'system'}
-              onChange={(e) => void changeLanguage(e.currentTarget.value)}
-            >
-              <For each={LOCALE_OPTIONS}>
-                {(option) => (
-                  <option value={option.value}>
-                    {option.flag} {option.value === 'system' ? t('settings.language.system') : t(`settings.language.${option.value}`)}
-                  </option>
-                )}
-              </For>
-            </select>
+              disabled={languageBusy()}
+              onChange={(value) => void changeLanguage(value)}
+              options={LOCALE_OPTIONS.map((option) => ({
+                value: option.value,
+                label: `${option.flag} ${option.value === 'system' ? t('settings.language.system') : t(`settings.language.${option.value}`)}`,
+              }))}
+            />
           </div>
         </section>
 
@@ -502,11 +359,11 @@ const SettingsPage: Component = () => {
       <section class="settings-group" id="settings-connections">
         <h2 class="settings-group-title"><Icon name="gamepad" size={14} /> {t('settings.group.connections')}</h2>
         <div class="settings-group-body">
-        <section class="panel settings-card" aria-label="Discord Rich Presence">
+        <section class="panel settings-card" aria-label="Discord RPC">
           <div class="settings-card-head">
             <span class="settings-icon"><Icon name="gamepad" size={18} /></span>
             <div>
-              <h2>Discord Rich Presence</h2>
+              <h2>Discord RPC</h2>
               <p>Show friends which instance you are playing. Requires the Discord desktop app; the launcher connects locally and never shares your account or messages.</p>
             </div>
           </div>
@@ -575,7 +432,7 @@ const SettingsPage: Component = () => {
             <span class="settings-icon"><Icon name="key" size={18} /></span>
             <div>
               <h2>Integrations</h2>
-              <p>Add your own credentials below or provide them through environment variables. Environment variables always take precedence; keys saved here go to the OS keyring (CurseForge) or the settings table (public Azure client id), never to logs.</p>
+              <p>CurseForge access and Microsoft sign-in are built into Verdant and work out of the box. Their credentials are managed by the launcher and cannot be changed here.</p>
             </div>
           </div>
 
@@ -588,221 +445,40 @@ const SettingsPage: Component = () => {
             <Badge tone="green" icon="check">Ready</Badge>
           </div>
 
-          <div class="integration-row integration-row-block">
-            <div class="integration-row-head">
-              <div class="integration-logo integration-curseforge"><Icon name="sword" size={20} /></div>
-              <div class="integration-text">
-                <strong>CurseForge</strong>
-                <span>
-                  Search, files and downloads go through the official API with your own key.
-                  <Show when={ws.config().curseforge_base_url}> Base URL: <code>{ws.config().curseforge_base_url}</code>.</Show>
-                </span>
-              </div>
-              <Badge
-                tone={ws.config().curseforge_configured ? 'green' : 'amber'}
-                icon={ws.config().curseforge_configured ? 'check' : 'warn'}
-              >
-                {ws.config().curseforge_configured
-                  ? `${t('settings.configured')} · ${cfSource() ? t('settings.source.' + cfSource()) : t('settings.saved')}`
-                  : t('settings.keyMissing')}
-              </Badge>
+          <div class="integration-row">
+            <div class="integration-logo integration-curseforge"><Icon name="sword" size={20} /></div>
+            <div class="integration-text">
+              <strong>CurseForge</strong>
+              <span>
+                Search, files and downloads use the built-in CurseForge API access. No setup required.
+                <Show when={ws.config().curseforge_base_url}> Base URL: <code>{ws.config().curseforge_base_url}</code>.</Show>
+              </span>
             </div>
-            <Show when={cfSource() === 'environment'}>
-              <p class="integration-note">
-                <Icon name="info" size={14} /> Using <code>CURSEFORGE_API_KEY</code> from the environment. It overrides any key saved here; remove the variable to use a saved key instead.
-              </p>
-            </Show>
-            <Show when={cfSource() === 'keyring'}>
-              <p class="integration-note">
-                <Icon name="check" size={14} /> A key is saved in the OS keyring. It is never shown again and never written to the database.
-              </p>
-            </Show>
-            <div class="credential-form">
-              {/* A real form so password managers/autofill behave predictably. */}
-              <form
-                class="credential-fields"
-                autocomplete="off"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void saveCurseforge();
-                }}
-              >
-                <Field
-                  label="CurseForge API key"
-                  forId="settings-cf-key"
-                  error={cfError()}
-                  hint="Stored in the OS keyring (service dev.verdant.launcher). Leave empty to keep the current key and just test it."
-                >
-                  <TextInput
-                    id="settings-cf-key"
-                    name="curseforge-api-key"
-                    type="password"
-                    autocomplete="new-password"
-                    spellcheck={false}
-                    placeholder="Paste your API key from console.curseforge.com"
-                    value={cfKey()}
-                    onInput={(e) => setCfKey(e.currentTarget.value)}
-                    aria-label="CurseForge API key"
-                  />
-                </Field>
-              </form>
-              <div class="credential-actions">
-                <Button variant="primary" icon="key" loading={cfBusy() === 'save'} disabled={cfBusy() !== null || !cfKey().trim()} onClick={() => void saveCurseforge()}>
-                  Save key
-                </Button>
-                <Button icon="shield" loading={cfBusy() === 'test'} disabled={cfBusy() !== null || !ws.config().curseforge_configured} onClick={() => void testCurseforge()}>
-                  Test connection
-                </Button>
-                <Show when={cfSource() === 'keyring'}>
-                  <Button variant="ghost" icon="trash" loading={cfBusy() === 'clear'} disabled={cfBusy() !== null} onClick={() => void clearCurseforge()}>
-                    Remove saved key
-                  </Button>
-                </Show>
-              </div>
-              <Show when={cfTest()}>
-                {(result) => (
-                  <p class={`integration-result ${result().ok ? 'is-ok' : 'is-fail'}`} role="status">
-                    <Icon name={result().ok ? 'check' : 'warn'} size={14} /> {result().message}
-                  </p>
-                )}
-              </Show>
-              <details class="help-details">
-                <summary><Icon name="info" size={14} /> How to get a CurseForge API key</summary>
-                <ol>
-                  <li>Open <a href="https://console.curseforge.com/" target="_blank" rel="noreferrer">console.curseforge.com</a> and sign in with your CurseForge account. If you have never used the API, request access there first — CurseForge approves keys manually.</li>
-                  <li>Open <strong>API Keys</strong> in the console and create a key (or copy an existing one). Treat it like a password: anyone with the key can use your quota.</li>
-                  <li>Paste it into the field above, press <strong>Save key</strong>, then <strong>Test connection</strong>. Verdant sends one small uncached search request to verify the key and reports exactly what CurseForge answered.</li>
-                  <li>Prefer environment variables on shared machines: set <code>CURSEFORGE_API_KEY</code> (or <code>CF_API_KEY</code>) before starting Verdant. You can also point development builds at a mock server with <code>CURSEFORGE_BASE_URL</code>.</li>
-                </ol>
-                <p>
-                  Without a key, CurseForge search stays disabled and CurseForge packs fall back to an explicit manual-download list for files whose authors allow third-party downloads. Modrinth never needs a key.
-                </p>
-              </details>
-            </div>
+            <Badge
+              tone={ws.config().curseforge_configured ? 'green' : 'amber'}
+              icon={ws.config().curseforge_configured ? 'check' : 'warn'}
+            >
+              {ws.config().curseforge_configured ? t('settings.configured') : t('settings.keyMissing')}
+            </Badge>
           </div>
 
-          <div class="integration-row integration-row-block">
-            <div class="integration-row-head">
-              <div class="integration-logo integration-microsoft"><Icon name="shield" size={20} /></div>
-              <div class="integration-text">
-                <strong>Microsoft / Xbox</strong>
-                <span>
-                  OAuth 2.0 browser sign-in (Authorization Code + PKCE) and device code flow, no client secret. Uses your own free Azure app registration.
-                  <Show when={ws.config().microsoft_client_id}>
-                    {' '}Client id: <code>{ws.config().microsoft_client_id}</code>.
-                  </Show>
-                </span>
-              </div>
-              <Badge
-                tone={ws.config().microsoft_client_configured ? 'green' : 'amber'}
-                icon={ws.config().microsoft_client_configured ? 'check' : 'warn'}
-              >
-                {ws.config().microsoft_client_configured
-                  ? `${t('settings.configured')} · ${msSource() ? t('settings.source.' + msSource()) : t('settings.saved')}`
-                  : t('settings.clientIdMissing')}
-              </Badge>
-            </div>
-            <Show when={msSource() === 'environment'}>
-              <p class="integration-note">
-                <Icon name="info" size={14} /> Using <code>VERDANT_MS_CLIENT_ID</code> from the environment. It overrides any client id saved here.
-              </p>
-            </Show>
-            <Show when={msSource() === 'settings'}>
-              <p class="integration-note">
-                <Icon name="check" size={14} /> Saved in the launcher settings table (a public identifier, not a secret). Refresh tokens live in the OS keyring.
-              </p>
-            </Show>
-            <Show when={msSource() === 'bundled'}>
-              <p class="integration-note">
-                <Icon name="info" size={14} /> Using the bundled Nintendo Switch public client id so Microsoft sign-in works immediately after install. Save your own Azure application ID below to switch to browser sign-in; clearing it returns to this built-in ID.
-              </p>
-            </Show>
-            <Show when={ws.config().microsoft_client_configured && !ws.config().microsoft_browser_supported}>
-              <p class="integration-note is-warn">
-                <Icon name="info" size={14} /> This is the public <strong>Nintendo Switch test client id</strong>. Microsoft shows “Minecraft for Nintendo Switch” on the sign-in page. Only Device Code sign-in is available with it (legacy Live Connect endpoints); add your own Azure app registration below to use browser sign-in.
-              </p>
-            </Show>
-            <div class="credential-form">
-              <form
-                class="credential-fields"
-                autocomplete="off"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void saveMicrosoft();
-                }}
-              >
-                <Field
-                  label="Azure application (client) ID"
-                  forId="settings-ms-client-id"
-                  error={msError()}
-                  hint="A public GUID from your own Azure app registration, e.g. 00000000-0000-0000-0000-000000000000. Not a client secret. The Switch test id 00000000441cc96b is also accepted (device code only)."
-                >
-                  <TextInput
-                    id="settings-ms-client-id"
-                    name="azure-client-id"
-                    type="text"
-                    autocomplete="off"
-                    spellcheck={false}
-                    placeholder="00000000-0000-0000-0000-000000000000"
-                    value={msId()}
-                    onInput={(e) => setMsId(e.currentTarget.value)}
-                    aria-label="Azure application (client) ID"
-                  />
-                </Field>
-              </form>
-              <div class="credential-actions">
-                <Button variant="primary" icon="key" loading={msBusy() === 'save'} disabled={msBusy() !== null || !msId().trim()} onClick={() => void saveMicrosoft()}>
-                  Save client id
-                </Button>
-                <Button icon="shield" loading={msBusy() === 'test'} disabled={msBusy() !== null || !ws.config().microsoft_client_configured} onClick={() => void testMicrosoft()}>
-                  Test with Microsoft
-                </Button>
-                <Button
-                  variant="ghost"
-                  icon="gamepad"
-                  disabled={msBusy() !== null || msId().trim() === '00000000441cc96b'}
-                  title="Fill in the public Nintendo Switch test client id (device code sign-in only, for development and testing)"
-                  onClick={() => {
-                    setMsId('00000000441cc96b');
-                    setMsError(null);
-                    setMsTest(null);
-                    toast.info('Switch test id filled in', 'Press “Save client id”. Device Code sign-in only — for development and testing, not for public releases.');
-                  }}
-                >
-                  Use Switch test id
-                </Button>
-                <Show when={msSource() === 'settings'}>
-                  <Button variant="ghost" icon="trash" loading={msBusy() === 'clear'} disabled={msBusy() !== null} onClick={() => void clearMicrosoft()}>
-                    Remove saved client id
-                  </Button>
+          <div class="integration-row">
+            <div class="integration-logo integration-microsoft"><Icon name="shield" size={20} /></div>
+            <div class="integration-text">
+              <strong>Microsoft / Xbox</strong>
+              <span>
+                Browser sign-in (Authorization Code + PKCE) and device code work with Verdant's built-in app registration. No setup required.
+                <Show when={ws.config().microsoft_client_id}>
+                  {' '}Client id: <code>{ws.config().microsoft_client_id}</code>.
                 </Show>
-              </div>
-              <Show when={msTest()}>
-                {(result) => (
-                  <p class={`integration-result ${result().ok ? 'is-ok' : 'is-fail'}`} role="status">
-                    <Icon name={result().ok ? 'check' : 'warn'} size={14} /> {result().message}
-                  </p>
-                )}
-              </Show>
-              <details class="help-details">
-                <summary><Icon name="info" size={14} /> How to register your Azure app (free, about 2 minutes)</summary>
-                <ol>
-                  <li>Sign in at <a href="https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noreferrer">portal.azure.com</a> → <strong>Microsoft Entra ID</strong> → <strong>App registrations</strong> → <strong>New registration</strong>. A personal Microsoft account works; no Azure subscription is needed.</li>
-                  <li>Enter a name such as <em>Verdant Launcher</em>. Under <strong>Supported account types</strong> pick <strong>Personal Microsoft accounts only</strong> (or “Accounts in any organizational directory and personal Microsoft accounts”).</li>
-                  <li>Under <strong>Redirect URI</strong> choose platform <strong>Mobile and desktop applications</strong> and add <code>http://localhost</code> (Microsoft ignores the port for loopback URIs, so Verdant can pick a free port for its temporary <code>127.0.0.1</code> listener). Press <strong>Register</strong>. Browser sign-in needs this redirect URI; device code works without it.</li>
-                  <li>On the app overview copy <strong>Application (client) ID</strong> (a GUID). This is the value to paste above.</li>
-                  <li>Open <strong>Authentication</strong> → <strong>Advanced settings</strong> → set <strong>Allow public client flows</strong> to <strong>Yes</strong> → <strong>Save</strong>. Without this, Microsoft rejects device code requests.</li>
-                  <li>Paste the id above → <strong>Save client id</strong> → <strong>Test with Microsoft</strong>. The test asks Microsoft for a device code and reports whether the id and public-client setting are accepted (it does not sign anyone in).</li>
-                  <li>Go to <strong>Accounts</strong> → <strong>Sign in with Microsoft</strong>. <strong>Continue in your browser</strong> (recommended) opens the system browser and returns to a one-time local page; <strong>Use a one-time code</strong> signs in at <code>microsoft.com/link</code> from any device. The Microsoft account must own Minecraft: Java Edition.</li>
-                </ol>
-                <p>
-                  <strong>No client secret is stored:</strong> Verdant is a public client (browser flow uses PKCE S256, never a secret). Refresh tokens are kept per account in the OS keyring and removed together with the account. You can also set <code>VERDANT_MS_CLIENT_ID</code> (or <code>MICROSOFT_CLIENT_ID</code>) before starting Verdant.
-                </p>
-                <p>
-                  <strong>Nintendo Switch test client id:</strong> the public id <code>00000000441cc96b</code> is accepted for development and testing only and must not be used in a public release (users see “Minecraft for Nintendo Switch” on Microsoft's page). Microsoft requires the legacy Live Connect endpoints and scope <code>service::user.auth.xboxlive.com::MBI_SSL</code> for it, so it supports <strong>Device Code sign-in only</strong> — browser redirect does not work with it. Switch to your own Azure client id for normal use.
-                </p>
-              </details>
+              </span>
             </div>
+            <Badge
+              tone={ws.config().microsoft_client_configured ? 'green' : 'amber'}
+              icon={ws.config().microsoft_client_configured ? 'check' : 'warn'}
+            >
+              {ws.config().microsoft_client_configured ? t('settings.configured') : t('settings.clientIdMissing')}
+            </Badge>
           </div>
 
           <div class="integration-row">
@@ -930,7 +606,7 @@ const SettingsPage: Component = () => {
             <span class="settings-icon"><Icon name="sparkles" size={18} /></span>
             <div>
               <h2>About Verdant</h2>
-              <p>Version 0.3.0 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
+              <p>Version 0.3.1 · MIT licensed · Rust workspace + Tauri v2 + SolidJS</p>
             </div>
           </div>
           <p class="about-copy">

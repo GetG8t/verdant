@@ -1,7 +1,9 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js';
 import Icon from '../../components/Icon';
-import { Avatar, Badge, Banner, Button, EmptyState, Field, Modal, TextInput } from '../../components/ui';
+import AccountAvatar from '../../components/AccountAvatar';
+import { Badge, Banner, Button, EmptyState, Field, Modal, TextInput } from '../../components/ui';
 import { useApp } from '../../lib/app';
+import { avatarRevision, clearCustomAvatar, fileToAvatarDataUrl, getCustomAvatar, setCustomAvatar } from '../../lib/accountAvatars';
 import { errorMessage, unwrapJobEvent } from '../../lib/bridge';
 import { formatDateTime, isJobActive } from '../../lib/format';
 import { toast } from '../../lib/toast';
@@ -26,6 +28,38 @@ const AccountsPage: Component = () => {
   const [usernameError, setUsernameError] = createSignal<string | null>(null);
   const [addingOffline, setAddingOffline] = createSignal(false);
   const [removingId, setRemovingId] = createSignal<string | null>(null);
+  const [avatarTarget, setAvatarTarget] = createSignal<string | null>(null);
+  let avatarInputRef: HTMLInputElement | undefined;
+
+  function pickAvatar(accountId: string) {
+    setAvatarTarget(accountId);
+    if (avatarInputRef) {
+      avatarInputRef.value = '';
+      avatarInputRef.click();
+    }
+  }
+
+  async function handleAvatarFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    const accountId = avatarTarget();
+    if (!file || !accountId) return;
+    try {
+      const dataUrl = await fileToAvatarDataUrl(file);
+      setCustomAvatar(accountId, dataUrl);
+      toast.success('Avatar updated');
+    } catch (err) {
+      toast.error('Could not update avatar', errorMessage(err));
+    } finally {
+      setAvatarTarget(null);
+      input.value = '';
+    }
+  }
+
+  function hasCustomAvatar(accountId: string) {
+    avatarRevision();
+    return !!getCustomAvatar(accountId);
+  }
 
   const accounts = createMemo(() => ws.accounts());
   const activeAccount = createMemo(() => accounts().find((a) => a.active) ?? null);
@@ -197,6 +231,14 @@ const AccountsPage: Component = () => {
 
   return (
     <div class="page accounts-page">
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/*"
+        class="visually-hidden"
+        aria-label="Choose an avatar image"
+        onChange={(event) => void handleAvatarFile(event)}
+      />
       <Show when={!ws.config().microsoft_client_configured}>
         <Banner
           tone="warn"
@@ -254,7 +296,18 @@ const AccountsPage: Component = () => {
           {(acct) => (
             <article class={`account-card ${acct.active ? 'is-active' : ''}`} role="listitem">
               <div class="account-card-head">
-                <Avatar name={acct.username} size={48} tone={acct.kind === 'microsoft' ? 'avatar-green' : 'avatar-amber'} />
+                <div class="account-avatar-wrap">
+                  <AccountAvatar account={acct} size={48} />
+                  <button
+                    type="button"
+                    class="account-avatar-edit"
+                    title="Choose an avatar image"
+                    aria-label={`Change avatar for ${acct.username}`}
+                    onClick={() => pickAvatar(acct.id)}
+                  >
+                    <Icon name="upload" size={12} />
+                  </button>
+                </div>
                 <div class="account-card-id">
                   <div class="account-name-row">
                     <strong>{acct.username}</strong>
@@ -286,6 +339,22 @@ const AccountsPage: Component = () => {
                 <Button variant={acct.active ? 'secondary' : 'primary'} icon={acct.active ? 'check' : 'user'} disabled={acct.active || removingId() !== null} onClick={() => void makeActive(acct.id)}>
                   {acct.active ? 'In use' : 'Set active'}
                 </Button>
+                <Button variant="ghost" icon="upload" disabled={removingId() !== null} onClick={() => pickAvatar(acct.id)}>
+                  Change avatar
+                </Button>
+                <Show when={hasCustomAvatar(acct.id)}>
+                  <Button
+                    variant="ghost"
+                    icon="close"
+                    disabled={removingId() !== null}
+                    onClick={() => {
+                      clearCustomAvatar(acct.id);
+                      toast.success('Avatar removed');
+                    }}
+                  >
+                    Remove avatar
+                  </Button>
+                </Show>
                 <Button variant="ghost" icon="trash" loading={removingId() === acct.id} disabled={removingId() !== null} onClick={() => void removeAccount(acct.id, acct.username)}>
                   Remove
                 </Button>

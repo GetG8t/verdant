@@ -1,6 +1,6 @@
 # Verdant themes
 
-Verdant 0.3.0 ships four extra dark palettes besides **Dark**, **Light**, and **System**:
+Verdant ships four extra dark palettes besides **Dark**, **Light**, and **System**:
 
 | Theme | Accent | Character |
 |---|---|---|

@@ -114,59 +114,15 @@ describe('App shell with the mock bridge', () => {
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/instance\/[^/]+\/content$/));
   });
 
-  it('saves, tests and clears integration credentials in Settings', async () => {
+  it('shows built-in integrations without editable credential fields', async () => {
     window.location.hash = '#/settings';
     render(() => <App />);
     expect(await screen.findByRole('heading', { name: 'Integrations' }, { timeout: 4000 })).toBeTruthy();
-    // The mock boot starts with saved credentials, so both integrations read as configured.
-    expect(screen.getAllByText(/Configured · /i).length).toBeGreaterThanOrEqual(2);
-    // Both setup guides are available inline.
-    expect(screen.getByText(/How to get a CurseForge API key/i)).toBeTruthy();
-    expect(screen.getByText(/How to register your Azure app/i)).toBeTruthy();
-
-    // CurseForge: a syntactically valid key is saved, the live test rejects it, a good key passes.
-    const cfInput = screen.getByLabelText('CurseForge API key') as HTMLInputElement;
-    const cfTestBtn = () => screen.getByRole('button', { name: 'Test connection' }) as HTMLButtonElement;
-    fireEvent.input(cfInput, { target: { value: 'demo-invalid-key-01' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
-    await waitFor(() => {
-      expect(cfInput.value).toBe('');
-      expect(cfTestBtn().disabled).toBe(false);
-    }, { timeout: 4000 });
-    fireEvent.click(cfTestBtn());
-    expect((await screen.findAllByText(/rejected the API key/i, {}, { timeout: 4000 })).length).toBeGreaterThan(0);
-
-    fireEvent.input(cfInput, { target: { value: 'cf-good-key-0123456789' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
-    await waitFor(() => {
-      expect(cfInput.value).toBe('');
-      expect(cfTestBtn().disabled).toBe(false);
-    }, { timeout: 4000 });
-    fireEvent.click(cfTestBtn());
-    expect((await screen.findAllByText(/accepted the saved API key/i, {}, { timeout: 4000 })).length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove saved key' }));
-    expect(await screen.findByText('Key missing', {}, { timeout: 4000 })).toBeTruthy();
-
-    // Microsoft: a malformed id is refused with a field error, a GUID is saved and verified.
-    const msInput = screen.getByLabelText('Azure application (client) ID') as HTMLInputElement;
-    const msTestBtn = () => screen.getByRole('button', { name: 'Test with Microsoft' }) as HTMLButtonElement;
-    fireEvent.input(msInput, { target: { value: 'not-a-guid' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save client id' }));
-    expect((await screen.findAllByText(/must be an Azure application \(client\) ID/i, {}, { timeout: 4000 })).length).toBeGreaterThan(0);
-    expect(msInput.value).toBe('not-a-guid');
-
-    fireEvent.input(msInput, { target: { value: '4f1c2a7e-9b3d-4d61-8a2f-0c5e7b1d9a42' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save client id' }));
-    await waitFor(() => {
-      expect(msInput.value).toBe('');
-      expect(msTestBtn().disabled).toBe(false);
-    }, { timeout: 4000 });
-    fireEvent.click(msTestBtn());
-    expect((await screen.findAllByText(/accepted the client id/i, {}, { timeout: 4000 })).length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove saved client id' }));
-    expect(await screen.findByText('Client id missing', {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getAllByText('Configured').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByLabelText('CurseForge API key')).toBeNull();
+    expect(screen.queryByLabelText('Azure application (client) ID')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save key' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save client id' })).toBeNull();
   });
 
   it('keeps skin and cape actions busy until the background job finishes', async () => {
@@ -308,13 +264,13 @@ describe('App shell with the mock bridge', () => {
     fireEvent.input(screen.getByLabelText('Search installed content'), { target: { value: 'lithium' } });
     await waitFor(() => expect(screen.queryByText('Sodium')).toBeNull());
     expect(screen.getByText('Lithium')).toBeTruthy();
-    expect(screen.getByText('1 of 6')).toBeTruthy();
+    expect(screen.getByText('1 of 5')).toBeTruthy();
   });
 
-  it('toggles Discord Rich Presence without exposing an application id field', async () => {
+  it('toggles Discord RPC without exposing an application id field', async () => {
     window.location.hash = '#/settings';
     render(() => <App />);
-    expect(await screen.findByRole('heading', { name: 'Discord Rich Presence' }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Discord RPC' }, { timeout: 4000 })).toBeTruthy();
     const toggle = screen.getByRole('switch', { name: 'Show activity in Discord' });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByLabelText('Discord application ID')).toBeNull();

@@ -2,7 +2,7 @@
 //! or a background job; all heavy work happens in the service.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use base64::Engine;
@@ -796,6 +796,39 @@ pub async fn install_curseforge_modpack(
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn install_local_content(
+    app: App,
+    state: State<'_, crate::AppState>,
+    instance_id: String,
+    path: String,
+    kind: Option<String>,
+) -> IpcResult<JobSnapshot> {
+    let kind_hint = kind.as_deref().map(ContentKind::from_loose);
+    let label = Path::new(&path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| format!("Installing {}", name.chars().take(80).collect::<String>()))
+        .unwrap_or_else(|| "Installing local content".into());
+    Ok(spawn_job(
+        &app,
+        &state,
+        "install",
+        &label,
+        move |service, cancel| async move {
+            let outcome = service
+                .install_local_content(&instance_id, &PathBuf::from(path), kind_hint, &cancel)
+                .await?;
+            Ok(JobOutcome {
+                message: Some(format!("Installed {} file(s)", outcome.installed.len())),
+                manual: outcome.manual,
+                warnings: outcome.warnings,
+                data: None,
+            })
+        },
+    ))
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn install_pack_zip(
     app: App,
     state: State<'_, crate::AppState>,
@@ -912,18 +945,20 @@ pub async fn search_curseforge(
 #[tauri::command(rename_all = "snake_case")]
 pub async fn get_curseforge_project(
     state: State<'_, crate::AppState>,
-    mod_id: u64,
+    mod_id: Value,
 ) -> IpcResult<CfMod> {
+    let mod_id = value_to_u64(&mod_id, "mod_id")?;
     Ok(state.service.curseforge().project(mod_id).await?)
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn get_curseforge_files(
     state: State<'_, crate::AppState>,
-    mod_id: u64,
+    mod_id: Value,
     game_version: Option<String>,
     loader: Option<Loader>,
 ) -> IpcResult<Vec<CfFile>> {
+    let mod_id = value_to_u64(&mod_id, "mod_id")?;
     Ok(state
         .service
         .curseforge()

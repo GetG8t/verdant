@@ -28,14 +28,18 @@ Verdant — быстрый и аккуратный лаунчер Minecraft с �
 
 | Файл | Для чего |
 |---|---|
-| `Verdant_0.3.0_x64-setup.exe` | Установщик (NSIS, русский и английский). Рекомендуется |
-| `Verdant_0.3.0_x64_portable.zip` | Портативная сборка: распаковать и запустить `verdant-ui.exe` |
+| `Verdant_0.3.1_x64-setup.exe` | Установщик (NSIS, русский и английский). Рекомендуется |
+| `Verdant_0.3.1_x64_portable.zip` | Портативная сборка: распаковать и запустить `verdant-ui.exe` |
 
+> **CurseForge работает сразу после установки**: в релизную сборку встроен
+> CurseForge API-ключ, поэтому поиск, списки версий, моды и модпаки работают без
+> настройки. Переменная `CURSEFORGE_API_KEY` при запуске переопределяет встроенный ключ.
+>
 > **Microsoft-вход работает сразу после установки**: в сборку встроен публичный
 > Nintendo Switch client ID (`00000000441cc96b`). На экране Accounts нажмите
 > «Sign in with Microsoft» и пройдите Device Code. Microsoft покажет
-> «Minecraft for Nintendo Switch» — это ожидаемо. Для браузерного входа можно
-> указать собственный Azure Client ID в Settings → Integrations.
+> «Minecraft for Nintendo Switch» — это ожидаемо. Для браузерного входа задайте
+> собственный Azure Client ID через `VERDANT_MS_CLIENT_ID` перед запуском Verdant.
 
 Требуется Windows 10/11 x64 с установленным WebView2 Runtime (в Windows 11 он уже есть).
 
@@ -61,6 +65,9 @@ Verdant — быстрый и аккуратный лаунчер Minecraft с �
   Minecraft и загрузчика, установка, repair, клонирование, импорт/экспорт, аватары.
 - **Локальный контент и папка сборки**: моды, ресурспаки и шейдеры, добавленные
   вручную, видны в списке содержимого; кнопка Open folder открывает папку инстанса.
+- **Вкладки контента**: установленные моды, ресурспаки и шейдеры разделены на
+  категории со счётчиками, поиском и отдельной загрузкой. Файлы `.jar`, `.zip` и
+  `.mrpack` можно перетащить прямо на вкладку «Контент» нужной сборки.
 - **Смена версий**: переключение версий Modrinth и CurseForge прямо из списка
   установленного контента.
 - **Каталог контента**: поиск и установка модов, модпаков, ресурспаков и шейдеров
@@ -69,7 +76,8 @@ Verdant — быстрый и аккуратный лаунчер Minecraft с �
   вход Microsoft/Xbox, офлайн-профили, live-логи, краш-репорты, playtime.
 - **Гардероб**: импорт скинов, 3D-превью на WebGL2, Classic/Slim, плащи, применение
   к аккаунту, цветные теги и поиск по ним, сортировка карточек перетаскиванием.
-  PNG-файл скина можно просто перетащить в окно лаунчера.
+  PNG-файл скина можно просто перетащить в окно лаунчера. У карточек аккаунтов есть
+  собственные аватарки, а без них используется последний применённый скин.
 - **Новогодние эффекты**: снег, гирлянды и ёлки с 31 декабря по 3 января, одноразовый
   салют с поздравлением в Новый год (запоминается по году) и переключатель в
   Settings, чтобы отключить оформление.
@@ -88,9 +96,11 @@ Verdant — быстрый и аккуратный лаунчер Minecraft с �
   MultiMC, CurseForge, GDLauncher и официальном лаунчере Minecraft из разделов
   **Library** и **Skins**; исходные лаунчеры не изменяются.
 - **Темы**: встроенные Forest, Ocean, Ember и Orchid, а также пользовательские темы
-  из ZIP-архивов. Формат и пример описаны в [docs/THEMES.md](docs/THEMES.md).
+  из ZIP-архивов. Кнопка темы в верхней панели открывает меню всех тем; в русской
+  локали Orchid называется «Зубик». Формат описан в [docs/THEMES.md](docs/THEMES.md).
 - **Языки**: английский, русский, испанский и китайский (упрощённый) с автоматическим
-  определением системного языка в **Settings → Language**.
+  определением системного языка и выпадающим списком в дизайне лаунчера в
+  **Settings → Language**.
 - **Сообщить об ошибке**: форма в **Settings → Report a bug** с возможностью приложить
   последний лог (секреты скрываются).
 - **Производительность**: фоновые новогодние эффекты оптимизированы, чтобы лаунчер
@@ -128,7 +138,7 @@ docs/                      # architecture.md, THEMES.md, modrinth-app-ideas.md, 
 ## Требования
 
 - Rust **stable ≥ 1.85** (использован 1.101).
-- Node.js **≥ 20** и npm (Vite 7/Solid 1.9).
+- Node.js **≥ 20** и npm (Vite 6 / Solid 1.9).
 - Windows: WebView2 Runtime, C++ toolchain или GNU toolchain (см. ниже).
 - Linux: `webkit2gtk-4.1`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` (для Tauri v2).
 - macOS: Xcode Command Line Tools.
@@ -180,7 +190,8 @@ cargo build --release -p verdant-ui -p verdant-cli
 - **Browse → Modpacks → Install**: Verdant скачает сборку из Modrinth или CurseForge
   и создаст отдельный инстанс с Minecraft и загрузчиком из манифеста пакета.
   Для конкретной версии откройте **Details**. По окончании нажмите **Open instance**.
-  CurseForge требует API-ключ; если автор запретил автоматическую загрузку, Verdant покажет ссылку и инструкцию.
+  В релизной сборке ключ CurseForge уже встроен; если автор запретил автоматическую
+  загрузку, Verdant покажет ссылку и инструкцию.
 - **Browse → Preview**: клик по строке мода, модпака, ресурспака или шейдера
   открывает карточку проекта с кратким описанием, галереей изображений и выбором версии.
 - **Background jobs**: стрелка сворачивает панель и во время установки.
@@ -230,60 +241,53 @@ Fabric, Quilt, Forge, NeoForge) и сохраняет скриншоты и `art
 
 ## Настройка
 
-Все настройки — переменные окружения или `VERDANT_HOME`; секретов в коде нет.
-Ключи интеграций можно задать и в UI: **Settings → Integrations** — сохранить,
-проверить соединение и очистить. Приоритет у переменной окружения: если она
-задана, сохранённое в UI значение игнорируется (поле показывает источник).
+Большинство настроек задаётся переменными окружения или `VERDANT_HOME`. В релизных
+сборках уже есть встроенные учётные данные CurseForge и публичный Nintendo Switch
+client ID для Microsoft, поэтому каталог и вход работают сразу. **Settings →
+Integrations** — панель статуса только для чтения; учётные данные в UI не
+редактируются. Переменные окружения имеют приоритет над встроенными значениями.
 В логах ключи и токены не появляются.
 
 | Переменная | Назначение |
 |---|---|
 | `VERDANT_HOME` | Каталог данных лаунчера (по умолчанию `%LOCALAPPDATA%\Verdant\Verdant Launcher` / `~/.local/share/verdant-launcher` / `~/Library/Application Support/dev.Verdant.Verdant Launcher`) |
-| `CURSEFORGE_API_KEY` (или `CF_API_KEY`) | Ключ CurseForge API (переменная важнее сохранённого в UI). Без ключа каталог CurseForge показывает «Key missing», остальное работает; для сборок с запретом сторонней загрузки UI всё равно предлагает ручную загрузку |
+| `CURSEFORGE_API_KEY` (или `CF_API_KEY`) | Необязательное переопределение ключа CurseForge API. В релизных сборках ключ уже встроен; локальная сборка без ключа показывает «Key missing» в каталоге CurseForge |
 | `CURSEFORGE_BASE_URL` | Альтернативный прокси/база CurseForge API (по умолчанию `https://api.curseforge.com/v1`) |
-| `VERDANT_MS_CLIENT_ID` | Свой Client ID публичного Azure-приложения для входа Microsoft/Xbox (переменная важнее сохранённого в UI и встроенного Nintendo Switch ID) |
+| `VERDANT_MS_CLIENT_ID` | Необязательное переопределение публичного Azure Client ID для входа Microsoft/Xbox (имеет приоритет над встроенным Nintendo Switch ID) |
 | `VERDANT_MODRINTH_BASE_URL`, `VERDANT_MOJANG_MANIFEST_URL`, `VERDANT_FABRIC_META_URL`, `VERDANT_QUILT_META_URL`, `VERDANT_RESOURCES_BASE_URL`, `VERDANT_ADOPTIUM_BASE_URL`, `VERDANT_SKIN_API_BASE_URL` | Переопределения базовых URL (используются в тестах и корпоративных прокси) |
 | `RUST_LOG` | Уровень логов Rust (по умолчанию `warn`) |
 
-### CurseForge API key
+### CurseForge
 
-1. Откройте <https://console.curseforge.com> → **API Keys** → создайте ключ.
-2. **Settings → Integrations → CurseForge API key** → вставьте ключ → **Save key**.
-   Кнопка **Test connection** проверяет ключ (поле можно оставить пустым, чтобы
-   проверить уже сохранённый ключ), **Clear** удаляет его.
-3. Ключ хранится не в SQLite, а в ОС keyring: сервис `dev.verdant.launcher`,
-   запись `integration.curseforge_api_key` (в Windows Credential Manager —
-   target `integration.curseforge_api_key.dev.verdant.launcher`).
+В релизных сборках CurseForge API-ключ встроен на этапе компиляции, поэтому настройка
+не требуется. Ключ передаётся переменной `VERDANT_CURSEFORGE_API_KEY` при сборке и не
+хранится в репозитории. Чтобы использовать свой ключ, задайте `CURSEFORGE_API_KEY` или
+`CF_API_KEY` перед запуском Verdant — он переопределит встроенный. Файлы с запретом
+сторонней загрузки не скачиваются в обход правил и попадают в ручной сценарий.
 
-Альтернатива — переменная `CURSEFORGE_API_KEY` / `CF_API_KEY` (она имеет
-приоритет и в keyring не копируется).
+### Microsoft / Xbox
 
-### Microsoft / Xbox (Azure App Registration)
+В релизной сборке Verdant уже активен встроенный публичный Nintendo Switch client ID
+(`00000000441cc96b`), поэтому вход Microsoft работает сразу после установки через
+Device Code. Microsoft показывает «Minecraft for Nintendo Switch» — это нормально.
+Встроенный ID поддерживает только Device Code.
 
-В релизной сборке Verdant уже активен встроенный публичный Nintendo Switch client ID (`00000000441cc96b`), поэтому вход Microsoft работает сразу после установки через Device Code. Microsoft показывает «Minecraft for Nintendo Switch» — это нормально. Для браузерного входа (Authorization Code + PKCE) зарегистрируйте собственное публичное приложение Entra ID; client secret не нужен.
+Для браузерного входа (Authorization Code + PKCE) или собственного Azure-приложения:
 
-1. <https://portal.azure.com> → **Microsoft Entra ID** → **App registrations**
-   → **New registration**. Supported account types:
+1. <https://portal.azure.com> → **Microsoft Entra ID** → **App registrations** →
+   **New registration**. Supported account types:
    «Accounts in any organizational directory and personal Microsoft accounts».
-2. **Authentication** → **Add a platform** → **Mobile and desktop applications** → добавьте `http://localhost` для браузерного входа. Verdant слушает только `127.0.0.1` на свободном порту. Для входа по коду включите **Allow public client flows** = **Yes**.
+2. **Authentication** → **Add a platform** → **Mobile and desktop applications** →
+   добавьте `http://localhost`. Verdant слушает только `127.0.0.1` на свободном порту.
+   Для входа по коду включите **Allow public client flows** = **Yes**.
 3. Скопируйте **Application (client) ID** (публичный GUID).
-4. **Settings → Integrations → Azure application (client) ID** → вставьте →
-   **Save client id** → **Test with Microsoft** (запрашивает device code и
-   проверяет, что приложение принимает поток; вход не выполняется).
-5. **Accounts → Sign in with Microsoft → Continue in your browser** открывает системный браузер (Authorization Code + PKCE S256). **Use a one-time code** показывает код для страницы Microsoft; redirect URI в этом режиме не нужен. В обоих случаях войдите аккаунтом с Minecraft: Java Edition.
+4. Запустите Verdant с `VERDANT_MS_CLIENT_ID=<client-id>` (или `MICROSOFT_CLIENT_ID`).
+5. **Accounts → Sign in with Microsoft** предложит **Continue in your browser**
+   (Authorization Code + PKCE S256) и **Use a one-time code**.
 
-Встроенный Nintendo Switch Client ID поддерживает только Device Code через legacy Live Connect со scope `service::user.auth.xboxlive.com::MBI_SSL`. Его можно переопределить собственным Entra Client ID в Settings или переменной `VERDANT_MS_CLIENT_ID`; после очистки сохранённого ID лаунчер возвращается к встроенному варианту.
-
-После входа скин и плащ меняются в **Wardrobe**: **Apply to account** загружает PNG через `POST /minecraft/profile/skins` (multipart `variant` + `file`) и показывает результат только после подтверждения от Mojang (активный скин должен появиться в профиле из ответа). Список плащей берётся из `GET /minecraft/profile`, сохранение — `PUT/DELETE /minecraft/profile/capes/active`. Уже запущенную игру нужно перезапустить, чтобы увидеть новый скин.
-
-В гардеробе скины можно переименовывать, у каждой карточки есть превью головы, а переключатель **Classic/Slim** сохраняет выбранную модель для скина. Кнопка **Run** включает анимацию бега в 3D-превью; автоповорот отключён.
-
-Client ID — публичный идентификатор, он хранится в таблице `settings` SQLite
-(ключ `microsoft_client_id`). Refresh-токен Microsoft, access-токены и ключ
-CurseForge в SQLite не попадают: refresh-токен — только в ОС keyring (Windows
-Credential Manager / macOS Keychain / Secret Service). Универсальная команда
-`set_setting` отклоняет запись credential-ключей (`integration.*`,
-`microsoft_client_id`).
+Client ID — публичный идентификатор. Refresh-токен Microsoft и access-токены хранятся
+только в ОС keyring (Windows Credential Manager / macOS Keychain / Secret Service), а не
+в SQLite. Универсальная команда `set_setting` отклоняет запись credential-ключей.
 
 ## CLI (headless)
 
