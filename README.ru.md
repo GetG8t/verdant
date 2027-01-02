@@ -179,8 +179,8 @@ cargo build --release -p verdant-ui -p verdant-cli
 ```
 
 Для разработки: `cd ui && npm run dev` (Vite на :1420), затем
-`cargo run -p verdant-ui` с `devUrl` из `crates/ui/tauri.conf.json`. Установщик
-не собирается (`bundle.active=false`): используется portable-бинарник.
+`cargo run -p verdant-ui` с `devUrl` из `crates/ui/tauri.conf.json`. NSIS-установщик
+собирается из `crates/ui` через Tauri CLI (`bundle.active` включён).
 
 ### Быстрые действия в лаунчере
 

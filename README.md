@@ -175,8 +175,8 @@ cargo build --release -p verdant-ui -p verdant-cli
 ```
 
 For development: `cd ui && npm run dev` (Vite on :1420), then
-`cargo run -p verdant-ui` with `devUrl` from `crates/ui/tauri.conf.json`. The current
-configuration does not produce an installer build by default; use the portable binary.
+`cargo run -p verdant-ui` with `devUrl` from `crates/ui/tauri.conf.json`. The NSIS
+installer is built from `crates/ui` with the Tauri CLI (`bundle.active` is enabled).
 
 ### Quick actions in the launcher
 
